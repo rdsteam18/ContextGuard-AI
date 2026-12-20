@@ -14,11 +14,24 @@ export function selectPolicy(documents, company) {
         return { policy: null, conflicts: [] };
     }
 
+    const normalizedCompany = normalizeText(company);
+
     const candidates = sortById(
-        documents.filter(doc =>
-            isFinalPolicy(doc) &&
-            mentions(doc.text, company)
-        )
+        documents.filter(doc => {
+            if (!isFinalPolicy(doc) || !mentions(doc.text, company)) {
+                return false;
+            }
+
+            const subject = normalizeText(doc.text).match(
+                /^(.+?)\s+(?:placement\s+)?(?:drive\s+)?policy\b/
+            );
+
+            if (subject && subject[1] !== normalizedCompany) {
+                return false;
+            }
+
+            return true;
+        })
     );
 
     if (candidates.length === 0) {

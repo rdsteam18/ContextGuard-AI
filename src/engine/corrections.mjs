@@ -126,11 +126,22 @@ export function extractPendingFields(document) {
 }
 
 export function resolveStudentFacts(documents, student) {
+    const normalizedStudent = normalizeText(student);
+
     const records = sortById(
-        documents.filter(doc =>
-            isTrustedStudentRecord(doc) &&
-            mentions(doc.text, student)
-        )
+        documents.filter(doc => {
+            if (!isTrustedStudentRecord(doc) || !mentions(doc.text, student)) {
+                return false;
+            }
+
+            const subject = normalizeText(doc.text).match(/,\s*([^:;]+?)\s*:/);
+
+            if (subject && subject[1] !== normalizedStudent) {
+                return false;
+            }
+
+            return true;
+        })
     );
     const correctionChains =
     resolveCorrectionChains(records, student);

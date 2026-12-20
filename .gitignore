@@ -13,3 +13,6 @@ Thumbs.db
 playwright-report/
 test-results/
 playwright/.cache/
+
+# Generated benchmark reports
+reports/

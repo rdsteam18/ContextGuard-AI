@@ -5,6 +5,9 @@ await mkdir("dist", { recursive: true });
 
 await cp("index.html", "dist/index.html");
 await cp("assets", "dist/assets", { recursive: true });
-await cp("data", "dist/data", { recursive: true });
+await cp("data", "dist/data", {
+    recursive: true,
+    filter: source => !source.endsWith("adversarial-cases.json")
+});
 
 console.log("Frontend build successful.");

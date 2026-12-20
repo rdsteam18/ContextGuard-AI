@@ -11,7 +11,10 @@
     "check": "node --check netlify/functions/context-war.mjs",
     "test:ui": "playwright test",
     "test:ui:report": "playwright show-report",
-    "test:client": "node --test tests/api-client.test.mjs"
+    "test:client": "node --test tests/api-client.test.mjs",
+    "generate:cases": "node tests/adversarial/generate-cases.mjs",
+    "benchmark:advanced": "node tests/adversarial/run-benchmark.mjs",
+    "test:optimizer": "node --test tests/evidence-optimizer.test.mjs"
   },
   "engines": {
     "node": ">=22"
