@@ -20,6 +20,15 @@ import {
     evaluateRequirements
 } from "./reasoning.mjs";
 
+import {
+    analyzeWithGemini,
+    isAIEnabled
+} from "../ai/gemini.mjs";
+
+import {
+    validateResponse
+} from "./validator.mjs";
+
 export function analyzeDeterministically(request) {
     const { student, company } = extractEntities(
         request.question
@@ -38,8 +47,7 @@ export function analyzeDeterministically(request) {
         return {
             decision: "insufficient_info",
             evidence: policy ? [policy.id] : [],
-            needsAI: true,
-            reason: "Unable to resolve entities or final policy."
+            needsAI: true
         };
     }
 
@@ -47,8 +55,7 @@ export function analyzeDeterministically(request) {
         return {
             decision: "insufficient_info",
             evidence: conflicts.map(doc => doc.id),
-            needsAI: true,
-            reason: "Multiple final policies require resolution."
+            needsAI: true
         };
     }
 
@@ -68,17 +75,81 @@ export function analyzeDeterministically(request) {
     );
 }
 
-export async function analyzeCase(request) {
-    const result = analyzeDeterministically(request);
-
-    if (!result.evidence.length) {
-        throw new Error(
-            "No authoritative policy identified."
-        );
-    }
+function cleanResult(result, request) {
+    const validated = validateResponse(
+        result,
+        request
+    );
 
     return {
-        decision: result.decision,
-        evidence: result.evidence
+        decision: validated.decision,
+        evidence: validated.evidence
     };
+}
+
+export async function analyzeCase(
+    request,
+    {
+        env = process.env,
+        aiAnalyzer = analyzeWithGemini
+    } = {}
+) {
+    let localResult = null;
+
+    try {
+        localResult = analyzeDeterministically(request);
+    } catch {
+        console.warn("Local reasoning failed.");
+    }
+
+    const shouldUseAI =
+        isAIEnabled(env) &&
+        (
+            env.AI_MODE !== "fallback" ||
+            !localResult ||
+            localResult.needsAI ||
+            localResult.decision === "insufficient_info"
+        );
+
+    if (shouldUseAI) {
+        try {
+            const aiResult = cleanResult(
+                await aiAnalyzer(request, { env }),
+                request
+            );
+
+            console.log("Analysis engine: Gemini");
+
+            return aiResult;
+
+        } catch {
+            console.warn(
+                "Gemini unavailable. Using local fallback."
+            );
+        }
+    }
+
+    if (localResult?.evidence?.length) {
+        console.log("Analysis engine: deterministic");
+
+        return cleanResult(localResult, request);
+    }
+
+    // Last-resort response when no policy can be resolved.
+    const documents = classifyDocuments(
+        request.documents
+    );
+
+    const policy = documents.find(
+        doc => doc.type === "final_policy"
+    ) || documents.find(
+        doc => doc.type === "policy"
+    );
+
+    return cleanResult({
+        decision: "insufficient_info",
+        evidence: [
+            policy?.id || request.documents[0].id
+        ]
+    }, request);
 }
