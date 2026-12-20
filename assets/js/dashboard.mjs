@@ -1,3 +1,8 @@
+import {
+    analyzeRequest,
+    validateRequest
+} from "./api-client.mjs";
+
 const $ = id => document.getElementById(id);
 
 const state = {
@@ -8,6 +13,11 @@ const state = {
     result: null,
     busy: false
 };
+
+let activeController = null;
+let requestSequence = 0;
+let importSequence = 0;
+let editorRevision = 0;
 
 const defaultCase = {
     case_id: "CW-001",
@@ -91,6 +101,14 @@ function clearResult() {
 }
 
 function invalidateResult() {
+    editorRevision++;
+
+    if (activeController) {
+        activeController.abort();
+    }
+
+    requestSequence++;
+
     clearResult();
     showError();
 }
@@ -184,52 +202,7 @@ function loadCase(item, trustedDemo = false) {
 }
 
 function validatePayload(payload) {
-    if (!payload.case_id || !payload.question) {
-        throw new Error("Case ID and question are required.");
-    }
-
-    if (!Array.isArray(payload.documents) ||
-        payload.documents.length < 1 ||
-        payload.documents.length > 30) {
-        throw new Error("Provide between 1 and 30 documents.");
-    }
-
-    const ids = new Set();
-
-    for (const doc of payload.documents) {
-        if (typeof doc.id !== "string" ||
-            typeof doc.text !== "string" ||
-            !doc.id.trim() ||
-            !doc.text.trim()) {
-            throw new Error("Every document needs an ID and text.");
-        }
-
-        if (ids.has(doc.id)) {
-            throw new Error(`Duplicate document ID: ${doc.id}`);
-        }
-
-        ids.add(doc.id);
-    }
-}
-
-function validateResult(result, payload) {
-    if (!result ||
-        result.case_id !== payload.case_id ||
-        !Object.hasOwn(decisions, result.decision)) {
-        throw new Error("Invalid API response.");
-    }
-
-    const ids = result.evidence;
-
-    if (!Array.isArray(ids) ||
-        ids.length < 1 ||
-        ids.length > 5 ||
-        new Set(ids).size !== ids.length ||
-        ids.some(id => !payload.documents.some(
-            doc => doc.id === id
-        ))) {
-        throw new Error("API returned invalid evidence IDs.");
-    }
+    return validateRequest(payload);
 }
 
 function calculateScore(actual, expected) {
@@ -277,6 +250,11 @@ function renderResult(result, payload, latency) {
 
     $("evidence-progress").style.width =
         `${result.evidence.length / 5 * 100}%`;
+
+    $("evidence-meter").setAttribute(
+        "aria-valuenow",
+        String(result.evidence.length)
+    );
 
     $("evidence-list").replaceChildren();
 
@@ -365,30 +343,33 @@ async function analyze(event) {
     }
 
     clearResult();
+
+    const sequence = ++requestSequence;
+
+    activeController = new AbortController();
+
     setBusy(true);
 
     $("empty-state").hidden = true;
     $("loading-state").hidden = false;
+    $("cancel-analysis").hidden = false;
+
+    $("api-status").textContent = "Checking";
+    $("api-status").style.color = "var(--primary)";
+    $("api-status-detail").textContent =
+        "Analysis in progress";
 
     const started = performance.now();
 
     try {
-        const response = await fetch("/api/context-war", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify(payload),
-            signal: AbortSignal.timeout(30000)
+        const result = await analyzeRequest(payload, {
+            signal: activeController.signal,
+            timeout: 30000
         });
 
-        if (!response.ok) {
-            throw new Error(`API returned HTTP ${response.status}.`);
+        if (sequence !== requestSequence) {
+            return;
         }
-
-        const result = await response.json();
-
-        validateResult(result, payload);
 
         $("api-status").textContent = "Online";
         $("api-status").style.color = "var(--green)";
@@ -401,23 +382,41 @@ async function analyze(event) {
             Math.round(performance.now() - started)
         );
 
+        $("decision-label").focus();
+
         toast("Analysis completed.");
 
     } catch (error) {
+        if (sequence !== requestSequence) {
+            return;
+        }
+
         clearResult();
+
+        if (error.code === "CANCELLED") {
+            $("api-status").textContent = "Not tested";
+            $("api-status").style.color = "var(--muted)";
+            $("api-status-detail").textContent =
+                "Request cancelled";
+
+            toast("Analysis cancelled.");
+            return;
+        }
 
         $("api-status").textContent = "Error";
         $("api-status").style.color = "var(--red)";
         $("api-status-detail").textContent =
             "Last request failed";
 
-        const message = error.name === "TimeoutError"
-            ? "Analysis timed out. Please try again."
-            : error.message;
+        showError(error.message);
 
-        showError(message);
+        $("form-error").focus();
 
     } finally {
+        activeController = null;
+
+        $("cancel-analysis").hidden = true;
+
         setBusy(false);
     }
 }
@@ -457,6 +456,8 @@ function initTheme() {
 }
 
 async function initDemos() {
+    const initialRevision = editorRevision;
+
     try {
         const response = await fetch("./data/demo-cases.json");
 
@@ -481,13 +482,20 @@ async function initDemos() {
         $("demo-select").append(option);
     });
 
-    if (!state.busy) {
+    if (
+        !state.busy &&
+        editorRevision === initialRevision
+    ) {
         loadCase(state.demos[0], true);
         $("demo-select").value = "0";
     }
 }
 
 $("case-form").addEventListener("submit", analyze);
+
+$("cancel-analysis").addEventListener("click", () => {
+    activeController?.abort();
+});
 
 $("case-id").addEventListener("input", invalidateResult);
 $("question").addEventListener("input", invalidateResult);
@@ -549,7 +557,10 @@ $("import-button").addEventListener("click", () => {
 $("import-file").addEventListener("change", async event => {
     const file = event.target.files[0];
 
-    if (!file) return;
+    if (!file || state.busy) return;
+
+    const sequence = ++importSequence;
+    const revision = editorRevision;
 
     try {
         if (file.size > 1024 * 1024) {
@@ -558,19 +569,34 @@ $("import-file").addEventListener("change", async event => {
 
         const item = JSON.parse(await file.text());
 
-        if (typeof item.case_id !== "string" ||
-            typeof item.question !== "string") {
-            throw new Error("Invalid case ID or question.");
+        validateRequest(item);
+
+        if (
+            sequence !== importSequence ||
+            revision !== editorRevision ||
+            state.busy
+        ) {
+            return;
         }
 
-        validatePayload(item);
-
         $("demo-select").value = "";
+
         loadCase(item);
-        toast("Case imported.");
+
+        toast("Case imported successfully.");
 
     } catch (error) {
-        showError(error.message);
+        if (
+            sequence === importSequence &&
+            revision === editorRevision &&
+            !state.busy
+        ) {
+            showError(
+                error instanceof SyntaxError
+                    ? "The selected file is not valid JSON."
+                    : error.message
+            );
+        }
     } finally {
         event.target.value = "";
     }

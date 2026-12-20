@@ -120,8 +120,13 @@
                         + Add document
                     </button>
 
-                    <p id="form-error" class="error"
-                       role="alert" hidden></p>
+                    <p
+                        id="form-error"
+                        class="error"
+                        role="alert"
+                        tabindex="-1"
+                        hidden>
+                    </p>
 
                     <button id="analyze-button" type="submit"
                             class="primary full-width">
@@ -151,13 +156,20 @@
                     <div class="spinner"></div>
                     <h3>Analyzing case</h3>
                     <p>Waiting for the eligibility engine.</p>
+                    <button
+                        id="cancel-analysis"
+                        class="secondary"
+                        type="button"
+                        hidden>
+                        Cancel analysis
+                    </button>
                 </div>
 
                 <div id="result-content"
                      aria-live="polite" hidden>
                     <div id="decision-card" class="decision">
                         <small>ELIGIBILITY DECISION</small>
-                        <h2 id="decision-label"></h2>
+                        <h2 id="decision-label" tabindex="-1"></h2>
                         <p id="decision-description"></p>
                     </div>
 
@@ -166,7 +178,14 @@
                         <span id="evidence-count">0 / 5</span>
                     </div>
 
-                    <div class="progress">
+                    <div
+                        class="progress"
+                        id="evidence-meter"
+                        role="progressbar"
+                        aria-label="Evidence citation count"
+                        aria-valuemin="0"
+                        aria-valuemax="5"
+                        aria-valuenow="0">
                         <div id="evidence-progress"></div>
                     </div>
 

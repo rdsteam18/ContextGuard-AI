@@ -8,12 +8,16 @@
     "build": "node build.mjs",
     "dev": "netlify dev",
     "test": "node --test",
-    "check": "node --check netlify/functions/context-war.mjs"
+    "check": "node --check netlify/functions/context-war.mjs",
+    "test:ui": "playwright test",
+    "test:ui:report": "playwright show-report",
+    "test:client": "node --test tests/api-client.test.mjs"
   },
   "engines": {
     "node": ">=22"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "netlify-cli": "^27.31.0"
   }
 }

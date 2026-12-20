@@ -8,3 +8,8 @@ coverage/
 *.log
 .DS_Store
 Thumbs.db
+
+# Browser testing artifacts
+playwright-report/
+test-results/
+playwright/.cache/

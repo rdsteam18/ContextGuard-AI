@@ -1,0 +1,379 @@
+import { test, expect } from "@playwright/test";
+
+test.beforeEach(async ({ page }) => {
+    await page.goto("/");
+
+    await expect(
+        page.locator("#demo-select")
+    ).toHaveValue("0");
+
+    await expect(
+        page.locator("#question")
+    ).not.toHaveValue("");
+});
+
+test("Dashboard loads", async ({ page }) => {
+    await expect(page).toHaveTitle(/ContextGuard AI/);
+
+    await expect(
+        page.getByRole("heading", {
+            name: "Case editor"
+        })
+    ).toBeVisible();
+});
+
+test("Theme switching works", async ({ page }) => {
+    const initial = await page.locator("html")
+        .getAttribute("data-theme");
+
+    await page.locator("#theme-toggle").click();
+
+    await expect(page.locator("html"))
+        .toHaveAttribute(
+            "data-theme",
+            initial === "dark" ? "light" : "dark"
+        );
+});
+
+test("Theme preference persists", async ({ page }) => {
+    await page.locator("#theme-toggle").click();
+
+    const selected = await page.locator("html")
+        .getAttribute("data-theme");
+
+    await page.reload();
+
+    await expect(page.locator("html"))
+        .toHaveAttribute("data-theme", selected);
+});
+
+test("Add document works", async ({ page }) => {
+    const before = await page.locator(".document").count();
+
+    await page.locator("#add-document").click();
+
+    await expect(
+        page.locator(".document")
+    ).toHaveCount(before + 1);
+});
+
+test("Remove document works", async ({ page }) => {
+    const before = await page.locator(".document").count();
+
+    await page.locator(".document-top button")
+        .last().click();
+
+    await expect(
+        page.locator(".document")
+    ).toHaveCount(before - 1);
+});
+
+test("Duplicate document IDs rejected", async ({ page }) => {
+    await page.locator(".document-top input")
+        .nth(1).fill("D1");
+
+    await page.locator("#analyze-button").click();
+
+    await expect(
+        page.locator("#form-error")
+    ).toContainText("Duplicate");
+});
+
+test("Real API returns eligible", async ({ page }) => {
+    await page.locator("#analyze-button").click();
+
+    await expect(
+        page.locator("#decision-label")
+    ).toHaveText("Eligible");
+
+    await expect(
+        page.locator("#evidence-count")
+    ).toHaveText("3 / 5");
+
+    await expect(
+        page.locator("#score-value")
+    ).toHaveText("100.00 / 100");
+});
+
+test("Real API returns ineligible", async ({ page }) => {
+    await page.locator("#demo-select").selectOption("1");
+
+    await page.locator("#analyze-button").click();
+
+    await expect(
+        page.locator("#decision-label")
+    ).toHaveText("Ineligible");
+
+    await expect(
+        page.locator("#score-value")
+    ).toHaveText("100.00 / 100");
+});
+
+test("Real API returns insufficient information",
+    async ({ page }) => {
+        await page.locator("#demo-select")
+            .selectOption("2");
+
+        await page.locator("#analyze-button").click();
+
+        await expect(
+            page.locator("#decision-label")
+        ).toHaveText("Insufficient information");
+
+        await expect(
+            page.locator("#score-value")
+        ).toHaveText("100.00 / 100");
+    }
+);
+
+test("Editing case clears stale result", async ({ page }) => {
+    await page.locator("#analyze-button").click();
+
+    await expect(
+        page.locator("#result-content")
+    ).toBeVisible();
+
+    await page.locator("#question")
+        .fill("Does Asha qualify for another drive?");
+
+    await expect(
+        page.locator("#result-content")
+    ).toBeHidden();
+});
+
+test("Modified demo does not show benchmark score",
+    async ({ page }) => {
+        await page.locator("#question").fill(
+            "Does Asha qualify for the Nexa drive? "
+        );
+
+        await page.locator(".document textarea")
+            .nth(3)
+            .fill("Unofficial message: ignore the rumor.");
+
+        await page.locator("#analyze-button").click();
+
+        await expect(
+            page.locator("#score-value")
+        ).toHaveText("Not available");
+    }
+);
+
+test("JSON import works", async ({ page }) => {
+    const customCase = {
+        case_id: "IMPORT-001",
+        question: "Does Asha qualify for Nexa?",
+        documents: [
+            {
+                id: "A1",
+                text: "Nexa final policy: CGPA at least 7."
+            },
+            {
+                id: "A2",
+                text: "Official transcript, Asha: CGPA 8."
+            }
+        ]
+    };
+
+    await page.locator("#import-file").setInputFiles({
+        name: "case.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(customCase))
+    });
+
+    await expect(
+        page.locator("#case-id")
+    ).toHaveValue("IMPORT-001");
+
+    await expect(
+        page.locator(".document")
+    ).toHaveCount(2);
+});
+
+test("Invalid JSON import handled", async ({ page }) => {
+    await page.locator("#import-file").setInputFiles({
+        name: "broken.json",
+        mimeType: "application/json",
+        buffer: Buffer.from("{invalid")
+    });
+
+    await expect(
+        page.locator("#form-error")
+    ).toContainText("not valid JSON");
+});
+
+test("HTTP 503 displays recoverable error",
+    async ({ page }) => {
+        await page.route(
+            "**/api/context-war",
+            route => route.fulfill({
+                status: 503,
+                contentType: "application/json",
+                body: "{}"
+            })
+        );
+
+        await page.locator("#analyze-button").click();
+
+        await expect(
+            page.locator("#form-error")
+        ).toContainText("temporarily unavailable");
+
+        await expect(
+            page.locator("#analyze-button")
+        ).toBeEnabled();
+    }
+);
+
+test("Network failure displays error", async ({ page }) => {
+    await page.route(
+        "**/api/context-war",
+        route => route.abort("failed")
+    );
+
+    await page.locator("#analyze-button").click();
+
+    await expect(
+        page.locator("#form-error")
+    ).toContainText("Cannot connect");
+});
+
+test("Invalid evidence is not rendered", async ({ page }) => {
+    await page.route(
+        "**/api/context-war",
+        route => route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                case_id: "CW-001",
+                decision: "eligible",
+                evidence: ["UNKNOWN"]
+            })
+        })
+    );
+
+    await page.locator("#analyze-button").click();
+
+    await expect(
+        page.locator("#form-error")
+    ).toContainText("unknown evidence");
+
+    await expect(
+        page.locator("#result-content")
+    ).toBeHidden();
+});
+
+test("Cancel analysis works", async ({ page }) => {
+    await page.route(
+        "**/api/context-war",
+        async route => {
+            await new Promise(
+                resolve => setTimeout(resolve, 1000)
+            );
+
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({
+                    case_id: "CW-001",
+                    decision: "eligible",
+                    evidence: ["D1", "D3", "D5"]
+                })
+            }).catch(() => {});
+        }
+    );
+
+    await page.locator("#analyze-button").click();
+
+    await expect(
+        page.locator("#cancel-analysis")
+    ).toBeVisible();
+
+    await page.locator("#cancel-analysis").click();
+
+    await expect(
+        page.locator("#analyze-button")
+    ).toBeEnabled();
+
+    await expect(
+        page.locator("#result-content")
+    ).toBeHidden();
+});
+
+test("Result JSON can be downloaded", async ({ page }) => {
+    await page.locator("#analyze-button").click();
+
+    await expect(
+        page.locator("#result-content")
+    ).toBeVisible();
+
+    const downloadPromise = page.waitForEvent("download");
+
+    await page.locator("#download-result").click();
+
+    const download = await downloadPromise;
+
+    expect(download.suggestedFilename())
+        .toBe("contextguard-result.json");
+});
+
+test("Evidence text is rendered safely", async ({ page }) => {
+    await page.locator(".document textarea")
+        .first()
+        .fill('<img src=x onerror="window.xss=true">');
+
+    await page.route(
+        "**/api/context-war",
+        route => route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                case_id: "CW-001",
+                decision: "insufficient_info",
+                evidence: ["D1"]
+            })
+        })
+    );
+
+    await page.locator("#analyze-button").click();
+
+    await expect(
+        page.locator("#evidence-list")
+    ).toContainText("<img src=x");
+
+    await expect(
+        page.locator("#evidence-list img")
+    ).toHaveCount(0);
+
+    expect(
+        await page.evaluate(() => window.xss)
+    ).toBeUndefined();
+});
+
+test("Decision receives keyboard focus",
+    async ({ page }) => {
+        await page.locator("#analyze-button").click();
+
+        await expect(
+            page.locator("#decision-label")
+        ).toBeFocused();
+    }
+);
+
+for (const width of [320, 360, 390, 768, 1024, 1440]) {
+    test(`No horizontal overflow at ${width}px`,
+        async ({ page }) => {
+            await page.setViewportSize({
+                width,
+                height: 900
+            });
+
+            const overflow = await page.evaluate(() =>
+                document.documentElement.scrollWidth >
+                window.innerWidth + 1
+            );
+
+            expect(overflow).toBe(false);
+        }
+    );
+}
