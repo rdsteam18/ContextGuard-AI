@@ -75,6 +75,184 @@ let lastExplanation = null;
 let lastLatencyMs = null;
 let lastPayload = null;
 let lastClassifications = new Map();
+const activeObjectUrls = new Set();
+
+function trackObjectUrl(url) {
+    activeObjectUrls.add(url);
+    return url;
+}
+
+function revokeObjectUrl(url) {
+    URL.revokeObjectURL(url);
+    activeObjectUrls.delete(url);
+}
+
+function revokeAllObjectUrls() {
+    for (const url of activeObjectUrls) {
+        URL.revokeObjectURL(url);
+    }
+    activeObjectUrls.clear();
+}
+
+async function computeSha256Hex(buffer) {
+    if (!globalThis.crypto?.subtle) return null;
+    const digest = await crypto.subtle.digest("SHA-256", buffer);
+    return Array.from(new Uint8Array(digest))
+        .map(b => b.toString(16).padStart(2, "0"))
+        .join("");
+}
+
+function detectDuplicates() {
+    const warnings = [];
+    const byHash = new Map();
+    const byText = new Map();
+
+    for (const doc of state.documents) {
+        if (doc.sha256) {
+            const group = byHash.get(doc.sha256) || [];
+            group.push(doc.id);
+            byHash.set(doc.sha256, group);
+        }
+        const normText = String(doc.text || "").trim();
+        if (normText) {
+            const tGroup = byText.get(normText) || [];
+            tGroup.push(doc.id);
+            byText.set(normText, tGroup);
+        }
+    }
+
+    for (const [, ids] of byHash) {
+        if (ids.length > 1) {
+            warnings.push(`Identical file SHA-256 hash: ${ids.join(", ")} (byte-identical files; does not prove authenticity).`);
+        }
+    }
+
+    for (const [, ids] of byText) {
+        if (ids.length > 1) {
+            const alreadyHashDup = Array.from(byHash.values()).some(
+                group => ids.every(id => group.includes(id))
+            );
+            if (!alreadyHashDup) {
+                warnings.push(`Identical extracted text: ${ids.join(", ")}.`);
+            }
+        }
+    }
+
+    const banner = $("duplicate-warning");
+    if (!banner) return;
+    if (warnings.length === 0) {
+        banner.hidden = true;
+        banner.textContent = "";
+    } else {
+        banner.textContent = warnings.join(" ");
+        banner.hidden = false;
+    }
+}
+
+function openDocumentPreview(doc) {
+    const dialog = $("preview-dialog");
+    if (!dialog) return;
+
+    $("preview-title").textContent = `Preview: ${doc.id}`;
+    const meta = $("preview-meta");
+    meta.replaceChildren();
+
+    const type = lastClassifications.get(doc.id);
+    const entries = [
+        ["Document ID", doc.id],
+        ["Original filename", doc.filename || "Manual / pasted entry"],
+        ["File size", doc.sizeBytes ? `${doc.sizeBytes} bytes` : `${new TextEncoder().encode(doc.text || "").length} bytes (UTF-8 text)`],
+        ["Document type", doc.filename ? "text/plain (.txt)" : "text entry"],
+        ["Authority classification", type ? (AUTHORITY_LABELS[type] || "Unknown") : "Not analyzed yet"],
+        ["Character count", String((doc.text || "").length)],
+        ["SHA-256 fingerprint", doc.sha256 || "Unavailable (not uploaded as binary file)"]
+    ];
+
+    for (const [label, value] of entries) {
+        meta.append(createElement("dt", "", label), createElement("dd", "", value));
+    }
+
+    $("preview-text").textContent = doc.text || "";
+    if (typeof dialog.showModal === "function") {
+        dialog.showModal();
+    } else {
+        dialog.setAttribute("open", "");
+    }
+}
+
+function closeDocumentPreview() {
+    const dialog = $("preview-dialog");
+    if (!dialog) return;
+    if (dialog.open && typeof dialog.close === "function") {
+        dialog.close();
+    } else {
+        dialog.removeAttribute("open");
+    }
+}
+
+function renderIntelPanels(explanation) {
+    const conflictPanel = $("conflict-panel");
+    const conflictList = $("conflict-list");
+    conflictList.replaceChildren();
+
+    const conflicts = explanation?.requirements?.conflicts || [];
+    for (const c of conflicts) {
+        conflictList.append(
+            createElement(
+                "li",
+                "why-item-warn",
+                `Unresolved equal-authority conflict on "${c.key}": ${(c.evidence || []).join(" vs ")} — authoritative clarification required.`
+            )
+        );
+    }
+    conflictPanel.hidden = conflicts.length === 0;
+
+    const missingPanel = $("missing-panel");
+    const missingList = $("missing-list");
+    missingList.replaceChildren();
+
+    const missing = explanation?.requirements?.missing || [];
+    for (const m of missing) {
+        missingList.append(
+            createElement(
+                "li",
+                "",
+                `[ ] Official ${m.key} record required — ${m.reason || "missing authoritative record"}.`
+            )
+        );
+    }
+    for (const c of conflicts) {
+        missingList.append(
+            createElement(
+                "li",
+                "",
+                `[ ] Official clarification of conflicting ${c.key} records (${(c.evidence || []).join(", ")}) required.`
+            )
+        );
+    }
+    if (!explanation?.effectivePolicy) {
+        missingList.append(
+            createElement(
+                "li",
+                "",
+                "[ ] Effective final policy or official policy ratification confirmation required."
+            )
+        );
+    }
+    missingPanel.hidden = missingList.children.length === 0;
+
+    const timelinePanel = $("timeline-panel");
+    const timelineList = $("timeline-list");
+    timelineList.replaceChildren();
+
+    const relationships = explanation?.relationships || [];
+    for (const rel of relationships) {
+        timelineList.append(
+            createElement("li", "", `${rel.type.toUpperCase()}: ${rel.summary}`)
+        );
+    }
+    timelinePanel.hidden = relationships.length === 0;
+}
 
 const AUTHORITY_LABELS = {
     final_policy: "Final policy",
@@ -264,6 +442,9 @@ function clearResult() {
     $("empty-state").hidden = false;
     $("why-panel").hidden = true;
     $("analysis-stats").hidden = true;
+    $("conflict-panel").hidden = true;
+    $("missing-panel").hidden = true;
+    $("timeline-panel").hidden = true;
     $("latency").textContent = "—";
 }
 
@@ -375,6 +556,7 @@ async function fetchExplanation(payload, sequence, expectedResult) {
         }
 
         applyAuthorityBadgesToEvidence();
+        renderIntelPanels(data.explanation);
         updateStats({
             totalDocs: payload.documents.length,
             evidenceCount: expectedResult.evidence.length,
@@ -435,8 +617,13 @@ function renderDocuments() {
             invalidateResult();
         });
 
+        const previewBtn = createElement("button", "doc-preview-btn", "Preview");
+        previewBtn.type = "button";
+        previewBtn.setAttribute("aria-label", `Preview document ${doc.id}`);
+        previewBtn.addEventListener("click", () => openDocumentPreview(doc));
+
         const remove = createElement(
-            "button", "", "Remove"
+            "button", "doc-remove-btn", "Remove"
         );
         remove.type = "button";
         remove.setAttribute("aria-label",
@@ -457,10 +644,11 @@ function renderDocuments() {
 
         text.addEventListener("input", () => {
             doc.text = text.value;
+            detectDuplicates();
             invalidateResult();
         });
 
-        top.append(id, remove);
+        top.append(id, previewBtn, remove);
         card.append(top);
         if (doc.filename) {
             card.append(createElement("span", "doc-filename", `File: ${doc.filename}`));
@@ -471,6 +659,7 @@ function renderDocuments() {
 
     updateCount();
     applyDocumentSearch();
+    detectDuplicates();
 }
 
 function loadCase(item, trustedDemo = false) {
@@ -479,7 +668,10 @@ function loadCase(item, trustedDemo = false) {
 
     state.documents = item.documents.map(doc => ({
         id: doc.id,
-        text: doc.text
+        text: doc.text,
+        filename: doc.filename || null,
+        sizeBytes: doc.sizeBytes || null,
+        sha256: doc.sha256 || null
     }));
 
     state.expected = trustedDemo
@@ -941,14 +1133,83 @@ $("download-result").addEventListener("click", () => {
         { type: "application/json" }
     );
 
-    const url = URL.createObjectURL(blob);
+    const url = trackObjectUrl(URL.createObjectURL(blob));
     const link = document.createElement("a");
 
     link.href = url;
     link.download = "contextguard-result.json";
     link.click();
 
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setTimeout(() => revokeObjectUrl(url), 1000);
+});
+
+$("export-case").addEventListener("click", () => {
+    const payload = getPayload();
+    const exported = {
+        schema_version: "2.1.4",
+        exported_at: new Date().toISOString(),
+        case_id: payload.case_id,
+        question: payload.question,
+        documents: state.documents.map(d => ({
+            id: d.id,
+            text: d.text,
+            ...(d.filename ? { filename: d.filename } : {}),
+            ...(d.sizeBytes ? { sizeBytes: d.sizeBytes } : {}),
+            ...(d.sha256 ? { sha256: d.sha256 } : {})
+        })),
+        historical_result: state.result
+            ? {
+                decision: state.result.decision,
+                evidence: [...state.result.evidence],
+                note: "Imported historical results are NOT treated as newly verified."
+            }
+            : null
+    };
+
+    const blob = new Blob([JSON.stringify(exported, null, 2)], { type: "application/json" });
+    const url = trackObjectUrl(URL.createObjectURL(blob));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${payload.case_id || "contextguard"}-case.json`;
+    link.click();
+    setTimeout(() => revokeObjectUrl(url), 1000);
+    toast("Case exported.");
+});
+
+$("clear-workspace").addEventListener("click", () => {
+    if (!window.confirm("Clear all documents, extracted text, results, and temporary file references?")) {
+        return;
+    }
+    revokeAllObjectUrls();
+    $("demo-select").value = "";
+    $("document-search").value = "";
+    loadCase({
+        case_id: "CW-CUSTOM",
+        question: "",
+        documents: []
+    });
+    clearResult();
+    toast("Workspace cleared.");
+});
+
+$("close-preview").addEventListener("click", closeDocumentPreview);
+
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+        closeDocumentPreview();
+        return;
+    }
+    if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        $("document-search").focus();
+        return;
+    }
+    if (event.ctrlKey && event.key === "Enter") {
+        event.preventDefault();
+        if (!state.busy) {
+            $("case-form").requestSubmit();
+        }
+    }
 });
 
 $("download-report").addEventListener("click", () => {
@@ -1037,12 +1298,19 @@ async function ingestTxtFiles(fileList) {
             showError(`File "${file.name}" exceeds the 30 KB per-document limit.`);
             return;
         }
-        const text = (await file.text()).trim();
+        const buffer = await file.arrayBuffer();
+        const text = new TextDecoder("utf-8").decode(buffer).trim();
         if (!text) {
             showError(`File "${file.name}" contains no readable text.`);
             return;
         }
-        incoming.push({ filename: file.name, text });
+        const sha256 = await computeSha256Hex(buffer);
+        incoming.push({
+            filename: file.name,
+            text,
+            sizeBytes: file.size,
+            sha256
+        });
     }
 
     if (state.documents.length + incoming.length > MAX_DOCS) {
@@ -1056,7 +1324,13 @@ async function ingestTxtFiles(fileList) {
         while (usedIds.has(`D${nextIndex}`)) nextIndex++;
         const id = `D${nextIndex}`;
         usedIds.add(id);
-        return { id, filename: item.filename, text: item.text };
+        return {
+            id,
+            filename: item.filename,
+            text: item.text,
+            sizeBytes: item.sizeBytes,
+            sha256: item.sha256
+        };
     });
 
     const candidatePayload = {

@@ -102,8 +102,10 @@
                         <div class="eyebrow">01 / INPUT</div>
                         <h2>Case editor</h2>
                     </div>
-                    <button id="reset-case"
-                            class="secondary">Reset</button>
+                    <div class="heading-actions">
+                        <button id="clear-workspace" type="button" class="secondary danger-btn">Clear</button>
+                        <button id="reset-case" class="secondary">Reset</button>
+                    </div>
                 </div>
 
                 <div class="toolbar">
@@ -149,6 +151,8 @@
                         <input id="document-search" type="search" placeholder="Search document IDs, filenames, or content..." aria-label="Search documents">
                         <span id="search-match-count" class="muted" aria-live="polite"></span>
                     </div>
+
+                    <div id="duplicate-warning" class="duplicate-warning" role="alert" hidden></div>
 
                     <div id="documents"
                          class="documents"></div>
@@ -272,6 +276,10 @@
                                 class="secondary">
                             Download result JSON
                         </button>
+                        <button id="export-case" type="button"
+                                class="secondary">
+                            Export Case JSON
+                        </button>
                         <button id="download-report" type="button"
                                 class="secondary">
                             Download TXT report
@@ -281,6 +289,22 @@
                             Print / Save PDF
                         </button>
                     </div>
+
+                    <section id="conflict-panel" class="intel-panel" aria-label="Conflict detection" hidden>
+                        <h3>Conflicts</h3>
+                        <ul id="conflict-list" class="why-list"></ul>
+                    </section>
+
+                    <section id="missing-panel" class="intel-panel" aria-label="Missing information checklist" hidden>
+                        <h3>Missing information checklist</h3>
+                        <ul id="missing-list" class="checklist"></ul>
+                    </section>
+
+                    <section id="timeline-panel" class="intel-panel" aria-label="Document relationship timeline" hidden>
+                        <h3>Document timeline</h3>
+                        <p class="muted timeline-note">Ordered by official relationship (no timestamps invented when unavailable).</p>
+                        <ol id="timeline-list" class="timeline-list"></ol>
+                    </section>
 
                     <section id="why-panel" class="why-panel" aria-label="Why this decision" hidden>
                         <div class="document-heading">
@@ -325,6 +349,15 @@
         <strong>ContextGuard AI</strong>
         <span>Context War • Campus Placement Intelligence</span>
     </footer>
+
+    <dialog id="preview-dialog" class="preview-dialog" aria-labelledby="preview-title">
+        <div class="preview-header">
+            <h3 id="preview-title">Document preview</h3>
+            <button id="close-preview" type="button" class="secondary" aria-label="Close preview">Close</button>
+        </div>
+        <dl id="preview-meta" class="preview-meta"></dl>
+        <pre id="preview-text" class="preview-text"></pre>
+    </dialog>
 
     <div id="toast" role="status" hidden></div>
 </body>

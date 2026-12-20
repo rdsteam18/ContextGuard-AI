@@ -447,6 +447,77 @@ test("TXT investigation report can be downloaded", async ({ page }) => {
     expect(download.suggestedFilename()).toContain("-report.txt");
 });
 
+test("Duplicate SHA-256 detection warns for identical files with different names", async ({ page }) => {
+    const content = Buffer.from("Official exam cell note: duplicate test.");
+    await page.locator("#upload-txt-file").setInputFiles([
+        { name: "copy-a.txt", mimeType: "text/plain", buffer: content },
+        { name: "copy-b.txt", mimeType: "text/plain", buffer: content }
+    ]);
+    await expect(page.locator("#duplicate-warning")).toBeVisible();
+    await expect(page.locator("#duplicate-warning")).toContainText("SHA-256");
+    await expect(page.locator("#duplicate-warning")).toContainText("does not prove authenticity");
+});
+
+test("Document preview modal shows metadata and closes on Escape", async ({ page }) => {
+    await page.locator(".doc-preview-btn").first().click();
+    await expect(page.locator("#preview-dialog")).toBeVisible();
+    await expect(page.locator("#preview-meta")).toContainText("Document ID");
+    await expect(page.locator("#preview-meta")).toContainText("Character count");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#preview-dialog")).toBeHidden();
+});
+
+test("Conflict panel and missing info checklist render on conflicting case", async ({ page }) => {
+    const conflictCase = {
+        case_id: "CONFLICT-001",
+        question: "Does Asha qualify for the Nexa drive?",
+        documents: [
+            { id: "D1", text: "Nexa drive policy (final): CGPA of at least 7.0 and zero active backlogs." },
+            { id: "D2", text: "Official transcript, Asha: CGPA 6.5." },
+            { id: "D3", text: "Official transcript, Asha: CGPA 8.2." },
+            { id: "D4", text: "Exam cell record, Asha: no active backlogs." }
+        ]
+    };
+    await page.locator("#import-file").setInputFiles({
+        name: "conflict.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(conflictCase))
+    });
+    await page.locator("#analyze-button").click();
+    await expect(page.locator("#missing-panel")).toBeVisible();
+    await expect(page.locator("#conflict-panel")).toBeVisible();
+    await expect(page.locator("#conflict-list")).toContainText("conflict");
+});
+
+test("Timeline panel renders official correction relationship", async ({ page }) => {
+    await page.locator('.demo-btn[data-demo-key="correction"]').click();
+    await expect(page.locator("#timeline-panel")).toBeVisible();
+    await expect(page.locator("#timeline-list")).toContainText("CORRECTION");
+});
+
+test("Versioned case JSON can be exported", async ({ page }) => {
+    await page.locator("#analyze-button").click();
+    await expect(page.locator("#result-content")).toBeVisible();
+    const downloadPromise = page.waitForEvent("download");
+    await page.locator("#export-case").click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toContain("-case.json");
+});
+
+test("Clear Workspace removes documents after confirmation", async ({ page }) => {
+    page.once("dialog", dialog => dialog.accept());
+    await page.locator("#clear-workspace").click();
+    await expect(page.locator(".document")).toHaveCount(0);
+    await expect(page.locator("#result-content")).toBeHidden();
+});
+
+test("Keyboard shortcuts focus search and trigger analysis", async ({ page }) => {
+    await page.keyboard.press("Control+Shift+F");
+    await expect(page.locator("#document-search")).toBeFocused();
+    await page.keyboard.press("Control+Enter");
+    await expect(page.locator("#decision-label")).toHaveText("Eligible");
+});
+
 for (const width of [320, 360, 390, 768, 1024, 1440]) {
     test(`No horizontal overflow at ${width}px`,
         async ({ page }) => {
