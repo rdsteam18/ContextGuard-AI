@@ -83,7 +83,54 @@ export function extractFacts(document) {
         });
     }
 
+    const branch = text.match(
+        /\bbranch\s*(?:is|:|=)?\s*([^.;\n]+)/
+    );
+
+    if (branch) {
+        facts.push({
+            key: "branch",
+            value: normalizeText(branch[1])
+        });
+    }
+
+    const gradYear = text.match(
+        /\bgraduation\s+year\s*(?:is|:|=)?\s*(\d{4})\b/
+    );
+
+    if (gradYear) {
+        facts.push({
+            key: "graduation_year",
+            value: Number(gradYear[1])
+        });
+    }
+
+    if (
+        /\b(?:no|not|never|zero)\s+(?:accepted\s+)?(?:other|another)\s+(?:placement\s+)?offer\b/.test(text) ||
+        /\bno\s+prior\s+offer\b/.test(text)
+    ) {
+        facts.push({
+            key: "has_other_offer",
+            value: false
+        });
+    } else if (
+        /\baccepted\s+(?:another|an?\s+other)\s+(?:placement\s+)?offer\b/.test(text)
+    ) {
+        facts.push({
+            key: "has_other_offer",
+            value: true
+        });
+    }
+
     return facts.filter(fact => {
+        if (fact.key === "branch") {
+            return typeof fact.value === "string" && fact.value.length > 0;
+        }
+
+        if (fact.key === "has_other_offer") {
+            return typeof fact.value === "boolean";
+        }
+
         if (!Number.isFinite(fact.value)) return false;
         if (fact.value < 0) return false;
 
@@ -93,6 +140,10 @@ export function extractFacts(document) {
 
         if (fact.key === "attendance") {
             return fact.value <= 100;
+        }
+
+        if (fact.key === "graduation_year") {
+            return Number.isInteger(fact.value) && fact.value >= 1900 && fact.value <= 2100;
         }
 
         return Number.isInteger(fact.value);

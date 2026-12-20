@@ -6,13 +6,23 @@ import {
     missingEvidence
 } from "./evidence.mjs";
 
+import {
+    optimizeEvidence
+} from "../utils/evidence-optimizer.mjs";
+
 export function meetsRequirement(value, requirement) {
     switch (requirement.operator) {
         case "gte":
             return value >= requirement.value;
 
+        case "gt":
+            return value > requirement.value;
+
         case "lte":
             return value <= requirement.value;
+
+        case "lt":
+            return value < requirement.value;
 
         case "eq":
             return value === requirement.value;
@@ -26,7 +36,8 @@ export function evaluateRequirements(
     policy,
     requirements,
     facts,
-    unsupported = []
+    unsupported = [],
+    documents = null
 ) {
     const passed = [];
     const failed = [];
@@ -92,38 +103,71 @@ export function evaluateRequirements(
         };
     }
 
+    const buildOptimized = (decision) => {
+        if (!Array.isArray(documents) || documents.length === 0) {
+            return null;
+        }
+
+        const optReqs = [
+            ...passed.map(item => ({
+                status: "pass",
+                proofs: [item.evidence]
+            })),
+            ...failed.map(item => ({
+                status: "fail",
+                proofs: [item.evidence]
+            })),
+            ...conflicts.map(item => ({
+                status: "conflict",
+                proofs: [item.evidence]
+            })),
+            ...missing.map(item => ({
+                status: "missing",
+                proofs: item.evidence.length > 0 ? [item.evidence] : []
+            }))
+        ];
+
+        return optimizeEvidence({
+            decision,
+            policyIds: [policy.id],
+            requirements: optReqs,
+            documents,
+            maxEvidence: 5
+        });
+    };
+
     // One proven disqualifier is sufficient.
     if (failed.length > 0) {
+        const evidence = buildOptimized("ineligible") ||
+            disqualifierEvidence(policy.id, failed);
+
         return {
             decision: "ineligible",
-            evidence: disqualifierEvidence(
-                policy.id,
-                failed
-            ),
+            evidence,
             needsAI: false,
             details
         };
     }
 
     if (conflicts.length > 0) {
+        const evidence = buildOptimized("insufficient_info") ||
+            conflictEvidence(policy.id, conflicts[0]);
+
         return {
             decision: "insufficient_info",
-            evidence: conflictEvidence(
-                policy.id,
-                conflicts[0]
-            ),
+            evidence,
             needsAI: false,
             details
         };
     }
 
     if (missing.length > 0) {
+        const evidence = buildOptimized("insufficient_info") ||
+            missingEvidence(policy.id, missing);
+
         return {
             decision: "insufficient_info",
-            evidence: missingEvidence(
-                policy.id,
-                missing
-            ),
+            evidence,
             needsAI: false,
             details
         };
@@ -138,10 +182,8 @@ export function evaluateRequirements(
         };
     }
 
-    const evidence = minimalEvidence(
-        policy.id,
-        passed
-    );
+    const evidence = buildOptimized("eligible") ||
+        minimalEvidence(policy.id, passed);
 
     if (!evidence) {
         return {

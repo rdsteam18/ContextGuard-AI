@@ -78,7 +78,8 @@ export function analyzeDeterministically(request) {
         policy,
         requirements,
         facts,
-        unsupported
+        unsupported,
+        request.documents
     );
 }
 

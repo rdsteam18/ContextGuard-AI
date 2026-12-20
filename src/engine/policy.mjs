@@ -75,24 +75,36 @@ export function parseRequirements(policyText) {
     const text = normalizeText(policyText);
     const requirements = [];
 
-    const cgpaPatterns = [
-        /\bcgpa\s*(?:of\s*)?(?:at least|minimum(?: of)?|>=|not less than)\s*(\d+(?:\.\d+)?)/,
-        /(?:minimum(?: required)?|at least)\s*(?:cgpa\s*(?:of|is|:)?\s*)?(\d+(?:\.\d+)?)\s*cgpa\b/,
-        /\bminimum\s+cgpa\s*(?:of|is|:|=)?\s*(\d+(?:\.\d+)?)/,
-        /\bcgpa\s*(?:≥)\s*(\d+(?:\.\d+)?)/,
-        /\bcgpa\s*(?:of\s*)?(\d+(?:\.\d+)?)\s*(?:or above|or higher|and above)/
-    ];
+    const strictCgpa = text.match(
+        /\bcgpa\b[^.;]{0,30}?\b(?:must be\s+)?(?:greater than|strictly above|more than)\s*(\d+(?:\.\d+)?)/
+    ) || text.match(/\bcgpa\s*>\s*(?!=)(\d+(?:\.\d+)?)/);
 
-    for (const pattern of cgpaPatterns) {
-        const match = text.match(pattern);
+    if (strictCgpa) {
+        requirements.push({
+            key: "cgpa",
+            operator: "gt",
+            value: Number(strictCgpa[1])
+        });
+    } else {
+        const cgpaPatterns = [
+            /\bcgpa\s*(?:of\s*)?(?:at least|minimum(?: of)?|>=|not less than)\s*(\d+(?:\.\d+)?)/,
+            /(?:minimum(?: required)?|at least)\s*(?:cgpa\s*(?:of|is|:)?\s*)?(\d+(?:\.\d+)?)\s*cgpa\b/,
+            /\bminimum\s+cgpa\s*(?:of|is|:|=)?\s*(\d+(?:\.\d+)?)/,
+            /\bcgpa\s*(?:≥)\s*(\d+(?:\.\d+)?)/,
+            /\bcgpa\s*(?:of\s*)?(\d+(?:\.\d+)?)\s*(?:or above|or higher|and above)/
+        ];
 
-        if (match) {
-            requirements.push({
-                key: "cgpa",
-                operator: "gte",
-                value: Number(match[1])
-            });
-            break;
+        for (const pattern of cgpaPatterns) {
+            const match = text.match(pattern);
+
+            if (match) {
+                requirements.push({
+                    key: "cgpa",
+                    operator: "gte",
+                    value: Number(match[1])
+                });
+                break;
+            }
         }
     }
 
@@ -120,7 +132,7 @@ export function parseRequirements(policyText) {
     }
 
     const attendance = text.match(
-        /(?:minimum\s+attendance\s*(?:of|is|:)?|attendance\s*(?:of\s*)?at least|attendance\s*>=)\s*(\d+(?:\.\d+)?)\s*%/
+        /(?:minimum\s+attendance\s*(?:of|is|:)?|attendance\s*(?:must be\s*)?(?:of\s*)?at least|attendance\s*>=)\s*(\d+(?:\.\d+)?)\s*%/
     );
 
     if (attendance) {
@@ -128,6 +140,42 @@ export function parseRequirements(policyText) {
             key: "attendance",
             operator: "gte",
             value: Number(attendance[1])
+        });
+    }
+
+    const branchMatch = text.match(
+        /\bonly\s+([a-z][a-z\s&/-]{1,50}?)\s+(?:students|graduates|candidates)\s+(?:qualify|are eligible|may apply)\b/
+    );
+
+    if (branchMatch) {
+        requirements.push({
+            key: "branch",
+            operator: "eq",
+            value: normalizeText(branchMatch[1])
+        });
+    }
+
+    const gradYearMatch = text.match(
+        /\bgraduation\s+year\s*(?:must be|is|:|=)?\s*(\d{4})\b/
+    );
+
+    if (gradYearMatch) {
+        requirements.push({
+            key: "graduation_year",
+            operator: "eq",
+            value: Number(gradYearMatch[1])
+        });
+    }
+
+    const noOtherOfferMatch = text.match(
+        /\b(?:must not|cannot|may not)\s+have\s+(?:accepted\s+)?another\s+(?:placement\s+)?offer\b/
+    );
+
+    if (noOtherOfferMatch) {
+        requirements.push({
+            key: "has_other_offer",
+            operator: "eq",
+            value: false
         });
     }
 
@@ -157,6 +205,10 @@ export function parseRequirements(policyText) {
     ];
 
     for (const condition of extraConditions) {
+        if (condition === "branch" && branchMatch) continue;
+        if (condition === "graduation year" && gradYearMatch) continue;
+        if (condition === "offer" && noOtherOfferMatch) continue;
+
         if (text.includes(condition)) {
             unsupported.push(condition);
         }

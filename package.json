@@ -14,7 +14,10 @@
     "test:client": "node --test tests/api-client.test.mjs",
     "generate:cases": "node tests/adversarial/generate-cases.mjs",
     "benchmark:advanced": "node tests/adversarial/run-benchmark.mjs",
-    "test:optimizer": "node --test tests/evidence-optimizer.test.mjs"
+    "test:optimizer": "node --test tests/evidence-optimizer.test.mjs",
+    "verify:gemini": "node scripts/verify-gemini.mjs",
+    "audit:production": "node scripts/production-audit.mjs",
+    "test:holdout": "node --test tests/holdout/holdout.test.mjs"
   },
   "engines": {
     "node": ">=22"
