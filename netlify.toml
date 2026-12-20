@@ -11,7 +11,7 @@
 
 [dev]
   publish = "dist"
-  port = 8888
+  port = 8889
 
 [[redirects]]
   from = "/api/context-war"
