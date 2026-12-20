@@ -83,6 +83,20 @@ export function extractFacts(document) {
         });
     }
 
+    // Percentage-only academic metric (never converted to CGPA).
+    const percentage = text.match(
+        /\b(?:percentage|aggregate|marks|overall\s+score|academic\s+score)\s*(?:is|of|:|=)?\s*(\d+(?:\.\d+)?)\s*%/
+    ) || (!/\battendance\b/.test(text) && text.match(
+        /\b(\d+(?:\.\d+)?)\s*%\s*(?:aggregate|percentage|marks)\b/
+    ));
+
+    if (percentage) {
+        facts.push({
+            key: "percentage",
+            value: Number(percentage[1])
+        });
+    }
+
     const branch = text.match(
         /\bbranch\s*(?:is|:|=)?\s*([^.;\n]+)/
     );
@@ -138,7 +152,7 @@ export function extractFacts(document) {
             return fact.value <= 10;
         }
 
-        if (fact.key === "attendance") {
+        if (fact.key === "attendance" || fact.key === "percentage") {
             return fact.value <= 100;
         }
 

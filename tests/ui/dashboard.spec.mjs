@@ -264,13 +264,15 @@ test("Invalid evidence is not rendered", async ({ page }) => {
 });
 
 test("Cancel analysis works", async ({ page }) => {
+    let releaseRequest;
+    const gate = new Promise(resolve => {
+        releaseRequest = resolve;
+    });
+
     await page.route(
         "**/api/context-war",
         async route => {
-            await new Promise(
-                resolve => setTimeout(resolve, 1000)
-            );
-
+            await gate;
             await route.fulfill({
                 status: 200,
                 contentType: "application/json",
@@ -283,21 +285,25 @@ test("Cancel analysis works", async ({ page }) => {
         }
     );
 
-    await page.locator("#analyze-button").click();
+    try {
+        await page.locator("#analyze-button").click();
 
-    await expect(
-        page.locator("#cancel-analysis")
-    ).toBeVisible();
+        await expect(
+            page.locator("#cancel-analysis")
+        ).toBeVisible();
 
-    await page.locator("#cancel-analysis").click();
+        await page.locator("#cancel-analysis").click();
 
-    await expect(
-        page.locator("#analyze-button")
-    ).toBeEnabled();
+        await expect(
+            page.locator("#analyze-button")
+        ).toBeEnabled();
 
-    await expect(
-        page.locator("#result-content")
-    ).toBeHidden();
+        await expect(
+            page.locator("#result-content")
+        ).toBeHidden();
+    } finally {
+        releaseRequest();
+    }
 });
 
 test("Result JSON can be downloaded", async ({ page }) => {
@@ -359,6 +365,31 @@ test("Decision receives keyboard focus",
         ).toBeFocused();
     }
 );
+
+test("Why this decision panel renders real trace", async ({ page }) => {
+    await page.locator("#analyze-button").click();
+
+    await expect(page.locator("#why-panel")).toBeVisible();
+    await expect(page.locator("#why-summary")).not.toBeEmpty();
+    await expect(page.locator("#why-details")).toContainText("Passed requirements");
+});
+
+const quickDemoCases = [
+    ["eligible", "Eligible"],
+    ["low_cgpa", "Ineligible"],
+    ["backlog", "Ineligible"],
+    ["correction", "Eligible"],
+    ["injection", "Eligible"]
+];
+
+for (const [key, expectedLabel] of quickDemoCases) {
+    test(`Quick demo button runs real analysis: ${key}`, async ({ page }) => {
+        await page.locator(`.demo-btn[data-demo-key="${key}"]`).click();
+
+        await expect(page.locator("#decision-label")).toHaveText(expectedLabel);
+        await expect(page.locator("#why-panel")).toBeVisible();
+    });
+}
 
 for (const width of [320, 360, 390, 768, 1024, 1440]) {
     test(`No horizontal overflow at ${width}px`,

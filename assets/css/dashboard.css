@@ -594,3 +594,105 @@ button:disabled {
         border: 1px solid ButtonText;
     }
 }
+
+/* V2.1.2: Quick demo buttons and explainable decision panel */
+
+.demo-bar {
+    margin-bottom: 24px;
+}
+
+.quick-demos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.demo-btn {
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    min-height: 44px;
+    transition: border-color .2s, background .2s;
+}
+
+.demo-btn:hover {
+    border-color: var(--primary);
+    background: var(--input);
+}
+
+.demo-btn.active {
+    border-color: var(--primary);
+    color: var(--primary);
+}
+
+.why-panel {
+    margin-top: 20px;
+    padding: 18px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--input);
+}
+
+.why-summary {
+    color: var(--text);
+    font-size: 14px;
+    margin: 8px 0 14px;
+}
+
+.why-details {
+    display: grid;
+    gap: 12px;
+}
+
+.why-group {
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+}
+
+.why-group h4 {
+    margin: 0 0 6px;
+    font-size: 12px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.why-list {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 13px;
+    display: grid;
+    gap: 4px;
+    overflow-wrap: anywhere;
+}
+
+.why-item-pass { color: var(--green); }
+.why-item-fail { color: var(--red); }
+.why-item-warn { color: var(--amber); }
+
+.why-excerpt {
+    display: block;
+    margin-top: 4px;
+    padding: 6px 8px;
+    border-left: 2px solid var(--primary);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+    .quick-demos {
+        display: grid;
+        grid-template-columns: 1fr;
+    }
+    .demo-btn {
+        width: 100%;
+        text-align: left;
+    }
+}

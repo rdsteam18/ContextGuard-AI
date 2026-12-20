@@ -9,6 +9,7 @@ process.env.AI_ENABLED = "false";
 process.env.AI_MODE = "fallback";
 
 import { handler } from "../netlify/functions/context-war.mjs";
+import { handler as explainHandler } from "../netlify/functions/context-war-explain.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "..");
@@ -112,7 +113,15 @@ function sendStatic(req, res, pathname) {
 const server = http.createServer(async (req, res) => {
     const url = new URL(req.url || "/", `http://${req.headers.host || `localhost:${port}`}`);
 
-    if (url.pathname === "/api/context-war" || url.pathname === "/.netlify/functions/context-war") {
+    if (
+        url.pathname === "/api/context-war" ||
+        url.pathname === "/.netlify/functions/context-war" ||
+        url.pathname === "/api/context-war/explain" ||
+        url.pathname === "/.netlify/functions/context-war-explain"
+    ) {
+        const activeHandler = url.pathname.endsWith("/explain") || url.pathname.endsWith("context-war-explain")
+            ? explainHandler
+            : handler;
         try {
             const body = req.method === "POST" ? await readBody(req) : "";
             const event = {
@@ -124,7 +133,7 @@ const server = http.createServer(async (req, res) => {
                 isBase64Encoded: false
             };
 
-            const result = await handler(event);
+            const result = await activeHandler(event);
             res.writeHead(result.statusCode || 200, result.headers || {});
             res.end(result.body || "");
         } catch (err) {

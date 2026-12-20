@@ -74,6 +74,27 @@
             </article>
         </section>
 
+        <section class="demo-bar" aria-label="Quick demo cases">
+            <div class="eyebrow">TRY A LIVE DEMO</div>
+            <div id="quick-demos" class="quick-demos">
+                <button type="button" class="demo-btn" data-demo-key="eligible">
+                    1. Eligible student
+                </button>
+                <button type="button" class="demo-btn" data-demo-key="low_cgpa">
+                    2. CGPA below requirement
+                </button>
+                <button type="button" class="demo-btn" data-demo-key="backlog">
+                    3. Active backlog
+                </button>
+                <button type="button" class="demo-btn" data-demo-key="correction">
+                    4. Official correction
+                </button>
+                <button type="button" class="demo-btn" data-demo-key="injection">
+                    5. Prompt injection resistance
+                </button>
+            </div>
+        </section>
+
         <section id="workspace" class="workspace">
             <article class="panel">
                 <div class="panel-heading">
@@ -210,6 +231,15 @@
                             class="secondary full-width">
                         Download result JSON
                     </button>
+
+                    <section id="why-panel" class="why-panel" aria-label="Why this decision" hidden>
+                        <div class="document-heading">
+                            <h3>Why this decision</h3>
+                            <span id="why-policy-tag" class="muted"></span>
+                        </div>
+                        <p id="why-summary" class="why-summary"></p>
+                        <div id="why-details" class="why-details"></div>
+                    </section>
                 </div>
             </article>
         </section>

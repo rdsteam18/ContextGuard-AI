@@ -14,6 +14,12 @@
   port = 8889
 
 [[redirects]]
+  from = "/api/context-war/explain"
+  to = "/.netlify/functions/context-war-explain"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/api/context-war"
   to = "/.netlify/functions/context-war"
   status = 200

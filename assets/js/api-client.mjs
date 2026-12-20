@@ -1,4 +1,5 @@
 export const API_ENDPOINT = "/api/context-war";
+export const EXPLAIN_ENDPOINT = "/api/context-war/explain";
 
 export const VALID_DECISIONS = Object.freeze([
     "eligible",
