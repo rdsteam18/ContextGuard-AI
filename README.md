@@ -1,8 +1,41 @@
-# ContextGuard AI
+# ContextGuard AI — V2.1.2
 
-**Evidence-first campus placement eligibility agent.**
+**Evidence-first campus placement eligibility & document intelligence platform (`v2-document-intelligence` branch).**
 
-ContextGuard AI is a campus placement reasoning system built for the **Context War** hackathon challenge. It evaluates student eligibility using authoritative policies, official academic records, corrections, and minimal sufficient evidence.
+> **Deployment Status:** **LOCAL IMPLEMENTATION COMPLETE — DEPLOYMENT BLOCKED.**
+> Production deployment to `https://contextguardai.netlify.app` is pending authentication with the Netlify account/team that owns that site. The frozen V1 hackathon site (`https://contextguard-ai.netlify.app`, site ID `672eafff-ca27-4290-b239-2c8a393db15d`) remains untouched.
+
+## V2.1.2 Upgrades
+
+- **Policy Ratification Engine** (`src/engine/authority.mjs`, `src/engine/policy.mjs`): Promotes officially ratified/approved drafts while rejecting pending/negated/unofficial/cross-company/prompt-injected approvals, detecting conflicting ratified drafts, and respecting supersession by newer final policies.
+- **Percentage-Only Academic Records** (`src/engine/corrections.mjs`, `src/engine/reasoning.mjs`): Recognizes percentage-only marksheets when CGPA is required and returns `insufficient_info` (never converting or inferring CGPA), while allowing independent disqualifiers (e.g., active backlogs) to take precedence.
+- **Explainable Decision Panel** (`POST /api/context-war/explain`, `Why this decision` UI): Structured reasoning trace generated from the actual engine showing effective policy, ratification/correction/supersession relationships, passed/failed/missing/conflicting requirements, and ignored documents with safe DOM rendering (`textContent`). The competition endpoint `POST /api/context-war` remains strictly `{ case_id, decision, evidence }`.
+- **Five Prominent One-Click Demos**: Eligible student, CGPA below requirement, Active backlog, Official correction, and Prompt injection resistance — each loads real documents and executes the real API workflow.
+- **Deterministic Cancellation Test**: Replaced the 1s `setTimeout` mock with a Promise gate in `tests/ui/dashboard.spec.mjs`.
+
+## Local Development (`http://localhost:8889`)
+
+```powershell
+Set-Location "C:\Projects\ContextGuard-AI-V2"
+npm run build
+npm run dev:local
+```
+
+## Verified V2.1.2 Local Results (`http://localhost:8889`, `AI_ENABLED=false`)
+
+| Suite | Result |
+| --- | --- |
+| Unit + Holdout + Ratification + Percentage (`npm test`) | **154 / 154 passed** (`0` fail) |
+| Adversarial benchmark (`npm run benchmark:advanced`) | **100 / 100 perfect** (`100.00/100`, avg `3.47 ms`, p95 `9 ms`, `0` invalid) |
+| Demo benchmark (`tests/benchmark.mjs`) | **3 / 3 perfect** (`100.00/100`) |
+| Playwright Chromium UI tests (`npm run test:ui`) | **32 / 32 passed** (`34.9s`) |
+| Production build audit (`npm run audit:production`) | **Passed** (`10` files, `55,524 bytes` / `0.05 MB`, `0` failures) |
+
+## Deployment Provenance
+- **Intended V2 Website:** `https://contextguardai.netlify.app` *(pending account access)*
+- **Intended V2 Public API:** `POST https://contextguardai.netlify.app/api/context-war`
+- **Deployed Commit / Deployment ID / Verified Date:** Pending V2 Netlify account authorization and deployment.
+- **Frozen V1 Website (unchanged):** `https://contextguard-ai.netlify.app` (tag `v1.0.0-hackathon` at `f4f60b35210dc98a5709910b906cf9571bc53119`)
 
 ## Problem Statement
 

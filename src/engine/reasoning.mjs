@@ -1,4 +1,3 @@
-
 import {
     minimalEvidence,
     disqualifierEvidence,
@@ -37,8 +36,13 @@ export function evaluateRequirements(
     requirements,
     facts,
     unsupported = [],
-    documents = null
+    documents = null,
+    policyIds = null
 ) {
+    const basePolicyIds = Array.isArray(policyIds) && policyIds.length > 0
+        ? [...new Set(policyIds)]
+        : [policy.id];
+
     const passed = [];
     const failed = [];
     const missing = [];
@@ -48,8 +52,23 @@ export function evaluateRequirements(
         const fact = facts[requirement.key];
 
         if (!fact) {
+            // Distinguish missing record from percentage-only record when CGPA is required.
+            if (requirement.key === "cgpa" && facts.percentage) {
+                missing.push({
+                    key: "cgpa",
+                    required: requirement.value,
+                    operator: requirement.operator,
+                    reason: `Record contains percentage only (${facts.percentage.value ?? "conflicting"}%); CGPA cannot be inferred or converted.`,
+                    evidence: facts.percentage.evidence
+                });
+                continue;
+            }
+
             missing.push({
                 key: requirement.key,
+                required: requirement.value,
+                operator: requirement.operator,
+                reason: `No authoritative ${requirement.key} record found.`,
                 evidence: []
             });
             continue;
@@ -58,6 +77,8 @@ export function evaluateRequirements(
         if (fact.status === "conflict") {
             conflicts.push({
                 key: requirement.key,
+                required: requirement.value,
+                operator: requirement.operator,
                 evidence: fact.evidence
             });
             continue;
@@ -66,6 +87,9 @@ export function evaluateRequirements(
         if (fact.status === "pending") {
             missing.push({
                 key: requirement.key,
+                required: requirement.value,
+                operator: requirement.operator,
+                reason: `Authoritative ${requirement.key} verification is pending.`,
                 evidence: fact.evidence
             });
             continue;
@@ -75,6 +99,7 @@ export function evaluateRequirements(
             key: requirement.key,
             actual: fact.value,
             required: requirement.value,
+            operator: requirement.operator,
             evidence: fact.evidence
         };
 
@@ -97,7 +122,7 @@ export function evaluateRequirements(
     if (unsupported.length > 0) {
         return {
             decision: "insufficient_info",
-            evidence: [policy.id],
+            evidence: basePolicyIds,
             needsAI: true,
             details
         };
@@ -129,17 +154,17 @@ export function evaluateRequirements(
 
         return optimizeEvidence({
             decision,
-            policyIds: [policy.id],
+            policyIds: basePolicyIds,
             requirements: optReqs,
             documents,
             maxEvidence: 5
         });
     };
 
-    // One proven disqualifier is sufficient.
+    // One proven disqualifier is sufficient (even when another metric like CGPA is percentage-only or missing).
     if (failed.length > 0) {
         const evidence = buildOptimized("ineligible") ||
-            disqualifierEvidence(policy.id, failed);
+            disqualifierEvidence(basePolicyIds[0], failed);
 
         return {
             decision: "ineligible",
@@ -151,7 +176,7 @@ export function evaluateRequirements(
 
     if (conflicts.length > 0) {
         const evidence = buildOptimized("insufficient_info") ||
-            conflictEvidence(policy.id, conflicts[0]);
+            conflictEvidence(basePolicyIds[0], conflicts[0]);
 
         return {
             decision: "insufficient_info",
@@ -163,7 +188,7 @@ export function evaluateRequirements(
 
     if (missing.length > 0) {
         const evidence = buildOptimized("insufficient_info") ||
-            missingEvidence(policy.id, missing);
+            missingEvidence(basePolicyIds[0], missing);
 
         return {
             decision: "insufficient_info",
@@ -176,19 +201,19 @@ export function evaluateRequirements(
     if (requirements.length === 0) {
         return {
             decision: "insufficient_info",
-            evidence: [policy.id],
+            evidence: basePolicyIds,
             needsAI: true,
             details
         };
     }
 
     const evidence = buildOptimized("eligible") ||
-        minimalEvidence(policy.id, passed);
+        minimalEvidence(basePolicyIds[0], passed);
 
     if (!evidence) {
         return {
             decision: "insufficient_info",
-            evidence: [policy.id],
+            evidence: basePolicyIds,
             needsAI: true,
             details
         };
