@@ -133,6 +133,23 @@
                         <span id="document-count">0 records</span>
                     </div>
 
+                    <div id="txt-dropzone" class="dropzone" tabindex="0" aria-label="Upload TXT documents">
+                        <div class="dropzone-row">
+                            <button id="upload-txt-button" type="button" class="secondary">
+                                Upload Documents (.txt)
+                            </button>
+                            <span class="muted dropzone-note">
+                                Drag &amp; drop multiple .txt files here (TXT only — PDF/DOCX/images not supported yet)
+                            </span>
+                        </div>
+                        <input type="file" id="upload-txt-file" accept=".txt,text/plain" multiple hidden>
+                    </div>
+
+                    <div class="search-row">
+                        <input id="document-search" type="search" placeholder="Search document IDs, filenames, or content..." aria-label="Search documents">
+                        <span id="search-match-count" class="muted" aria-live="polite"></span>
+                    </div>
+
                     <div id="documents"
                          class="documents"></div>
 
@@ -194,6 +211,29 @@
                         <p id="decision-description"></p>
                     </div>
 
+                    <div id="analysis-stats" class="analysis-stats" aria-label="Analysis statistics" hidden>
+                        <div class="stat-box">
+                            <small>Total docs</small>
+                            <strong id="stat-total-docs">0</strong>
+                        </div>
+                        <div class="stat-box">
+                            <small>Evidence</small>
+                            <strong id="stat-evidence-count">0</strong>
+                        </div>
+                        <div class="stat-box">
+                            <small>Ignored</small>
+                            <strong id="stat-ignored-count">0</strong>
+                        </div>
+                        <div class="stat-box">
+                            <small>Conflicts</small>
+                            <strong id="stat-conflict-count">0</strong>
+                        </div>
+                        <div class="stat-box">
+                            <small>Time</small>
+                            <strong id="stat-latency">—</strong>
+                        </div>
+                    </div>
+
                     <div class="document-heading">
                         <h3>Selected evidence</h3>
                         <span id="evidence-count">0 / 5</span>
@@ -227,10 +267,20 @@
 
                     <pre id="json-output"></pre>
 
-                    <button id="download-result"
-                            class="secondary full-width">
-                        Download result JSON
-                    </button>
+                    <div class="export-actions">
+                        <button id="download-result" type="button"
+                                class="secondary">
+                            Download result JSON
+                        </button>
+                        <button id="download-report" type="button"
+                                class="secondary">
+                            Download TXT report
+                        </button>
+                        <button id="print-report" type="button"
+                                class="secondary">
+                            Print / Save PDF
+                        </button>
+                    </div>
 
                     <section id="why-panel" class="why-panel" aria-label="Why this decision" hidden>
                         <div class="document-heading">

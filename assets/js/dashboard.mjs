@@ -71,6 +71,114 @@ let activeController = null;
 let requestSequence = 0;
 let importSequence = 0;
 let editorRevision = 0;
+let lastExplanation = null;
+let lastLatencyMs = null;
+let lastPayload = null;
+let lastClassifications = new Map();
+
+const AUTHORITY_LABELS = {
+    final_policy: "Final policy",
+    ratified_policy: "Ratified policy",
+    draft_policy: "Draft policy",
+    official_record: "Official record",
+    official_correction: "Official correction",
+    unofficial: "Unofficial record",
+    policy_ratification: "Approval circular",
+    policy: "Policy",
+    unknown: "Unknown"
+};
+
+function createHighlightedFragment(text, query) {
+    const frag = document.createDocumentFragment();
+    const raw = String(text || "");
+    const q = String(query || "").trim();
+    if (!q) {
+        frag.textContent = raw;
+        return frag;
+    }
+    const lowerRaw = raw.toLowerCase();
+    const lowerQ = q.toLowerCase();
+    let idx = 0;
+    while (idx < raw.length) {
+        const match = lowerRaw.indexOf(lowerQ, idx);
+        if (match === -1) {
+            frag.append(document.createTextNode(raw.slice(idx)));
+            break;
+        }
+        if (match > idx) {
+            frag.append(document.createTextNode(raw.slice(idx, match)));
+        }
+        const mark = document.createElement("mark");
+        mark.textContent = raw.slice(match, match + q.length);
+        frag.append(mark);
+        idx = match + q.length;
+    }
+    return frag;
+}
+
+function applyDocumentSearch() {
+    const input = $("document-search");
+    const countEl = $("search-match-count");
+    if (!input || !countEl) return;
+
+    const query = input.value.trim().toLowerCase();
+    const cards = Array.from($("documents").children);
+    let matches = 0;
+
+    cards.forEach((card, index) => {
+        const doc = state.documents[index];
+        if (!doc) return;
+        const preview = card.querySelector(".doc-search-preview");
+        if (!query) {
+            card.hidden = false;
+            if (preview) preview.remove();
+            matches++;
+            return;
+        }
+
+        const haystack = `${doc.id} ${doc.filename || ""} ${doc.text}`.toLowerCase();
+        const isMatch = haystack.includes(query);
+        card.hidden = !isMatch;
+        if (isMatch) {
+            matches++;
+            if (preview) preview.remove();
+            const p = createElement("p", "doc-search-preview");
+            p.append(createHighlightedFragment(doc.text, input.value.trim()));
+            card.append(p);
+        } else if (preview) {
+            preview.remove();
+        }
+    });
+
+    countEl.textContent = query
+        ? `${matches} / ${state.documents.length} matching`
+        : "";
+}
+
+function updateStats({ totalDocs, evidenceCount, ignoredCount, conflictCount, latencyMs }) {
+    $("stat-total-docs").textContent = String(totalDocs);
+    $("stat-evidence-count").textContent = String(evidenceCount);
+    $("stat-ignored-count").textContent = ignoredCount === null ? "—" : String(ignoredCount);
+    $("stat-conflict-count").textContent = conflictCount === null ? "—" : String(conflictCount);
+    $("stat-latency").textContent = latencyMs === null ? "—" : `${latencyMs} ms`;
+    $("analysis-stats").hidden = false;
+}
+
+function applyAuthorityBadgesToEvidence() {
+    const cards = $("evidence-list").querySelectorAll(".evidence-card");
+    cards.forEach(card => {
+        const strong = card.querySelector("strong");
+        if (!strong) return;
+        const docId = strong.textContent.trim();
+        const existing = card.querySelector(".authority-badge");
+        if (existing) existing.remove();
+        const type = lastClassifications.get(docId);
+        if (!type) return;
+        const label = AUTHORITY_LABELS[type] || "Unknown";
+        const badge = createElement("span", `authority-badge badge-${type}`, label);
+        strong.after(badge);
+    });
+}
 
 const defaultCase = {
     case_id: "CW-001",
@@ -147,10 +255,15 @@ function getPayload() {
 
 function clearResult() {
     state.result = null;
+    lastExplanation = null;
+    lastLatencyMs = null;
+    lastPayload = null;
+    lastClassifications = new Map();
     $("result-content").hidden = true;
     $("loading-state").hidden = true;
     $("empty-state").hidden = false;
     $("why-panel").hidden = true;
+    $("analysis-stats").hidden = true;
     $("latency").textContent = "—";
 }
 
@@ -245,6 +358,30 @@ async function fetchExplanation(payload, sequence, expectedResult) {
         if (sequence !== requestSequence) return;
         // Never display an explanation that contradicts the displayed decision.
         if (data.decision !== expectedResult.decision) return;
+        lastExplanation = data.explanation;
+
+        lastClassifications = new Map();
+        const ratifiedPolicyId = data.explanation?.effectivePolicy?.ratifiedBy
+            ? data.explanation.effectivePolicy.id
+            : null;
+        for (const item of data.explanation?.evidenceItems || []) {
+            lastClassifications.set(
+                item.id,
+                item.id === ratifiedPolicyId ? "ratified_policy" : item.type
+            );
+        }
+        for (const item of data.explanation?.ignoredDocuments || []) {
+            lastClassifications.set(item.id, item.type);
+        }
+
+        applyAuthorityBadgesToEvidence();
+        updateStats({
+            totalDocs: payload.documents.length,
+            evidenceCount: expectedResult.evidence.length,
+            ignoredCount: (data.explanation?.ignoredDocuments || []).length,
+            conflictCount: (data.explanation?.requirements?.conflicts || []).length,
+            latencyMs: lastLatencyMs
+        });
         renderExplanation(data.explanation);
     } catch {
         // Optional explanation panel never breaks primary result display.
@@ -324,11 +461,16 @@ function renderDocuments() {
         });
 
         top.append(id, remove);
-        card.append(top, text);
+        card.append(top);
+        if (doc.filename) {
+            card.append(createElement("span", "doc-filename", `File: ${doc.filename}`));
+        }
+        card.append(text);
         container.append(card);
     });
 
     updateCount();
+    applyDocumentSearch();
 }
 
 function loadCase(item, trustedDemo = false) {
@@ -384,6 +526,15 @@ function calculateScore(actual, expected) {
 
 function renderResult(result, payload, latency) {
     state.result = result;
+    lastLatencyMs = latency;
+    lastPayload = payload;
+    updateStats({
+        totalDocs: payload.documents.length,
+        evidenceCount: result.evidence.length,
+        ignoredCount: null,
+        conflictCount: null,
+        latencyMs: latency
+    });
 
     const decision = decisions[result.decision];
 
@@ -798,6 +949,155 @@ $("download-result").addEventListener("click", () => {
     link.click();
 
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+$("download-report").addEventListener("click", () => {
+    if (!state.result || !lastPayload) return;
+
+    const lines = [
+        "CONTEXTGUARD AI — INVESTIGATION REPORT",
+        "========================================",
+        `Case ID: ${state.result.case_id}`,
+        `Question: ${lastPayload.question}`,
+        `Decision: ${state.result.decision}`,
+        `Processing time: ${lastLatencyMs ?? "N/A"} ms`,
+        `Total documents: ${lastPayload.documents.length}`,
+        `Supporting evidence (${state.result.evidence.length}): ${state.result.evidence.join(", ")}`,
+        ""
+    ];
+
+    if (lastExplanation?.summary) {
+        lines.push("WHY THIS DECISION", "-----------------", lastExplanation.summary, "");
+    }
+
+    lines.push("SUPPORTING EVIDENCE EXCERPTS", "----------------------------");
+    for (const id of state.result.evidence) {
+        const doc = lastPayload.documents.find(d => d.id === id);
+        const type = lastClassifications.get(id);
+        const badge = type ? ` (${AUTHORITY_LABELS[type] || "Unknown"})` : "";
+        lines.push(`[${id}]${badge}: ${doc ? doc.text : ""}`);
+    }
+    lines.push("");
+
+    const missing = lastExplanation?.requirements?.missing || [];
+    if (missing.length > 0) {
+        lines.push("MISSING INFORMATION", "-------------------");
+        for (const m of missing) {
+            lines.push(`- ${m.key}: ${m.reason || "missing authoritative record"}`);
+        }
+        lines.push("");
+    }
+
+    const ignored = lastExplanation?.ignoredDocuments || [];
+    if (ignored.length > 0) {
+        lines.push("IGNORED DOCUMENTS", "-----------------");
+        for (const d of ignored) {
+            lines.push(`- [${d.id}] (${AUTHORITY_LABELS[d.type] || d.type}): ${d.reason}`);
+        }
+        lines.push("");
+    }
+
+    const blob = new Blob([lines.join("\n")], { type: "text/plain; charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${state.result.case_id || "contextguard"}-report.txt`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+$("print-report").addEventListener("click", () => {
+    window.print();
+});
+
+$("document-search").addEventListener("input", applyDocumentSearch);
+
+async function ingestTxtFiles(fileList) {
+    if (state.busy || !fileList || fileList.length === 0) return;
+    showError();
+
+    const files = Array.from(fileList);
+    const MAX_DOCS = 30;
+    const MAX_FILE_BYTES = 30000;
+    const MAX_BODY_BYTES = 1024 * 1024;
+    const encoder = new TextEncoder();
+
+    const incoming = [];
+    for (const file of files) {
+        const isTxt = /\.txt$/i.test(file.name) || file.type === "text/plain";
+        if (!isTxt) {
+            showError(`Unsupported file "${file.name}". Only .txt files are supported (no PDF, DOCX, or images yet).`);
+            return;
+        }
+        if (file.size === 0) {
+            showError(`File "${file.name}" is empty.`);
+            return;
+        }
+        if (file.size > MAX_FILE_BYTES) {
+            showError(`File "${file.name}" exceeds the 30 KB per-document limit.`);
+            return;
+        }
+        const text = (await file.text()).trim();
+        if (!text) {
+            showError(`File "${file.name}" contains no readable text.`);
+            return;
+        }
+        incoming.push({ filename: file.name, text });
+    }
+
+    if (state.documents.length + incoming.length > MAX_DOCS) {
+        showError(`Adding ${incoming.length} file(s) would exceed the ${MAX_DOCS}-document limit.`);
+        return;
+    }
+
+    let nextIndex = 1;
+    const usedIds = new Set(state.documents.map(d => d.id));
+    const added = incoming.map(item => {
+        while (usedIds.has(`D${nextIndex}`)) nextIndex++;
+        const id = `D${nextIndex}`;
+        usedIds.add(id);
+        return { id, filename: item.filename, text: item.text };
+    });
+
+    const candidatePayload = {
+        case_id: $("case-id").value.trim() || "CW-UPLOAD",
+        question: $("question").value.trim() || "Pending question",
+        documents: [...state.documents, ...added].map(d => ({ id: d.id, text: d.text }))
+    };
+
+    if (encoder.encode(JSON.stringify(candidatePayload)).length > MAX_BODY_BYTES) {
+        showError("Total request payload would exceed the 1 MB backend limit.");
+        return;
+    }
+
+    state.documents.push(...added);
+    $("demo-select").value = "";
+    renderDocuments();
+    invalidateResult();
+    toast(`Uploaded ${added.length} TXT document(s).`);
+}
+
+$("upload-txt-button").addEventListener("click", () => {
+    $("upload-txt-file").click();
+});
+
+$("upload-txt-file").addEventListener("change", async event => {
+    await ingestTxtFiles(event.target.files);
+    event.target.value = "";
+});
+
+const dropzone = $("txt-dropzone");
+dropzone.addEventListener("dragover", event => {
+    event.preventDefault();
+    dropzone.classList.add("dragover");
+});
+dropzone.addEventListener("dragleave", () => {
+    dropzone.classList.remove("dragover");
+});
+dropzone.addEventListener("drop", async event => {
+    event.preventDefault();
+    dropzone.classList.remove("dragover");
+    await ingestTxtFiles(event.dataTransfer?.files);
 });
 
 $("request-example").textContent = JSON.stringify({

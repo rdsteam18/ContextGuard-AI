@@ -391,6 +391,62 @@ for (const [key, expectedLabel] of quickDemoCases) {
     });
 }
 
+test("TXT upload adds document and displays filename", async ({ page }) => {
+    const before = await page.locator(".document").count();
+    await page.locator("#upload-txt-file").setInputFiles({
+        name: "note.txt",
+        mimeType: "text/plain",
+        buffer: Buffer.from("Official exam cell note: verified.")
+    });
+    await expect(page.locator(".document")).toHaveCount(before + 1);
+    await expect(page.locator(".doc-filename").last()).toContainText("note.txt");
+});
+
+test("TXT upload rejects unsupported PDF file", async ({ page }) => {
+    await page.locator("#upload-txt-file").setInputFiles({
+        name: "transcript.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("%PDF-1.4")
+    });
+    await expect(page.locator("#form-error")).toContainText("Only .txt files are supported");
+});
+
+test("TXT upload rejects empty file", async ({ page }) => {
+    await page.locator("#upload-txt-file").setInputFiles({
+        name: "empty.txt",
+        mimeType: "text/plain",
+        buffer: Buffer.from("")
+    });
+    await expect(page.locator("#form-error")).toContainText("is empty");
+});
+
+test("Document search highlights safely and keeps hidden docs in analysis", async ({ page }) => {
+    await page.locator("#document-search").fill("CGPA 7.2");
+    await expect(page.locator("#search-match-count")).toContainText("1 /");
+    await expect(page.locator(".doc-search-preview mark").first()).toHaveText("CGPA 7.2");
+
+    await page.locator("#analyze-button").click();
+    await expect(page.locator("#decision-label")).toHaveText("Eligible");
+});
+
+test("Authority badges and analysis stats render real values", async ({ page }) => {
+    await page.locator("#analyze-button").click();
+    await expect(page.locator("#analysis-stats")).toBeVisible();
+    await expect(page.locator("#stat-total-docs")).toHaveText("5");
+    await expect(page.locator("#stat-evidence-count")).toHaveText("3");
+    await expect(page.locator(".authority-badge").first()).toContainText("Final policy");
+});
+
+test("TXT investigation report can be downloaded", async ({ page }) => {
+    await page.locator("#analyze-button").click();
+    await expect(page.locator("#why-panel")).toBeVisible();
+
+    const downloadPromise = page.waitForEvent("download");
+    await page.locator("#download-report").click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toContain("-report.txt");
+});
+
 for (const width of [320, 360, 390, 768, 1024, 1440]) {
     test(`No horizontal overflow at ${width}px`,
         async ({ page }) => {
