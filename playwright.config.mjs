@@ -17,7 +17,7 @@ export default defineConfig({
     ],
 
     use: {
-        baseURL: "http://localhost:8888",
+        baseURL: process.env.PLAYWRIGHT_BASE_URL || "http://localhost:8888",
 
         browserName: "chromium",
 

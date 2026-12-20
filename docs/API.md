@@ -68,4 +68,5 @@ Technical errors are never returned as eligibility decisions.
 
 ## Deployment
 
-Replace the local base URL (`http://localhost:8888`) with the verified production Netlify URL after deployment.
+- **Live Base URL:** `https://contextguard-ai.netlify.app`
+- **Production Endpoint:** `POST https://contextguard-ai.netlify.app/api/context-war`

@@ -114,18 +114,18 @@ npm run audit:production
 npm run verify:gemini
 ```
 
-## Verified Local Results
+## Verified Production Results (`https://contextguard-ai.netlify.app`)
 
 | Suite | Result |
 | --- | --- |
-| Unit tests (`npm test`) | 120 / 120 passed |
-| Holdout tests (`tests/holdout/holdout.test.mjs`) | 20 / 20 passed |
-| Playwright browser UI tests (`npm run test:ui`) | 26 / 26 passed |
-| Adversarial benchmark (`npm run benchmark:advanced`) | 100 / 100 perfect (100.00/100) |
-| Demo benchmark (`node tests/benchmark.mjs`) | 3 / 3 perfect (100.00/100) |
+| Adversarial benchmark (live API) | 100 / 100 perfect (`100.00/100`, avg `414.99 ms`, p95 `445 ms`) |
+| Holdout tests (live API) | 20 / 20 passed |
+| Demo benchmark (live API) | 3 / 3 perfect (`100.00/100`) |
+| Playwright browser UI tests (live URL) | 26 / 26 passed |
+| Unit + holdout tests (`npm test`, local) | 140 / 140 passed |
 | Invalid API responses | 0 |
 
-These results apply to the project's synthetic benchmark suite and local test environment (`AI_ENABLED=false`). Live Gemini verification on `gemini-2.5-flash-lite`, `gemini-2.5-flash`, and `gemini-2.5-pro` returned `HTTP 404: NOT_FOUND` on the current API key/endpoint, so Gemini remains disabled by default.
+Production runs in deterministic mode (`AI_ENABLED=false`, `AI_MODE=fallback`, `NODE_VERSION=22`). Live Gemini verification on `gemini-2.5-flash-lite`, `gemini-2.5-flash`, and `gemini-2.5-pro` returned `HTTP 404: NOT_FOUND` on the current API key/endpoint, so `GEMINI_API_KEY` is not configured in Netlify production.
 
 ## Security
 
@@ -142,8 +142,10 @@ The public API requires no user authentication, as specified by the challenge.
 
 ## Deployment
 
-Designed for Netlify deployment using a static frontend (`dist/`) and serverless API functions (`netlify/functions/`).
+Deployed on Netlify using a static frontend (`dist/`) and serverless API functions (`netlify/functions/`):
 
-Live deployment URL: To be added after deployment verification.
+- **Live Application:** https://contextguard-ai.netlify.app
+- **Public API Endpoint:** `POST https://contextguard-ai.netlify.app/api/context-war`
+- **GitHub Repository:** https://github.com/rdsteam18/ContextGuard-AI
 
 Built for the **Context War** hackathon challenge.
