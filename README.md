@@ -119,6 +119,7 @@ npm run verify:gemini
 | Suite | Result |
 | --- | --- |
 | Adversarial benchmark (live API) | 100 / 100 perfect (`100.00/100`, avg `414.99 ms`, p95 `445 ms`) |
+| Production smoke checks (live URL/API) | 20 / 20 passed |
 | Holdout tests (live API) | 20 / 20 passed |
 | Demo benchmark (live API) | 3 / 3 perfect (`100.00/100`) |
 | Playwright browser UI tests (live URL) | 26 / 26 passed |

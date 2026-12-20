@@ -28,6 +28,7 @@ ContextGuard AI resolves policy authority, applies official corrections, evaluat
 
 ## Verified Production Benchmarks (`https://contextguard-ai.netlify.app`)
 - **100** adversarial cases / **3,000** documents (live API): **100/100** perfect, **`100.00/100`** average score, avg latency **`414.99 ms`**, p95 **`445 ms`**, **0** invalid responses
+- **20** production smoke checks (live URL/API, headers, CSP, secret protection, 400/405): **20/20** passed
 - **20** holdout cases (live API): **20/20** passed
 - **3** official demo cases (live API): **3/3** perfect (`100.00/100`)
 - **26** Playwright Chromium UI tests (live URL): **26/26** passed
