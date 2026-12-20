@@ -1,20 +1,232 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ContextGuard AI</title>
-    <link rel="stylesheet" href="assets/css/style.css">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+    <meta name="description"
+          content="Evidence-based campus placement eligibility analyzer.">
+    <meta name="theme-color" content="#080d18">
+    <title>ContextGuard AI — Placement Intelligence</title>
+    <link rel="stylesheet" href="./assets/css/dashboard.css">
+    <script type="module"
+            src="./assets/js/dashboard.mjs"></script>
 </head>
 <body>
-    <main>
-        <small>CONTEXT WAR | DEVELOPMENT BUILD</small>
-        <h1>ContextGuard <span>AI</span></h1>
-        <p>Right Decision. Minimum Evidence.</p>
-        <section>
-            <h2>System Initialized</h2>
-            <p>Campus Placement Intelligence Platform</p>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="header">
+        <div class="brand">
+            <div class="brand-icon">
+                <svg viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="1.8"
+                     aria-hidden="true">
+                    <path d="M12 2 3 6v6c0 5 9 10 9 10s9-5 9-10V6z"/>
+                    <path d="m8 12 3 3 5-6"/>
+                </svg>
+            </div>
+            <div>
+                <strong>ContextGuard <span>AI</span></strong>
+                <small>Placement Intelligence Platform</small>
+            </div>
+        </div>
+
+        <nav aria-label="Main navigation">
+            <a href="#workspace">Workspace</a>
+            <a href="#api-docs">API Docs</a>
+            <button id="theme-toggle" class="secondary"
+                    type="button">Light mode</button>
+        </nav>
+    </header>
+
+    <main id="main" class="container">
+        <section class="hero">
+            <div class="eyebrow">
+                CONTEXT WAR / INTELLIGENCE WORKSPACE
+            </div>
+            <h1>Evidence-driven <span>decisions.</span></h1>
+            <p>Analyze placement policies, resolve conflicting
+               records and find the smallest sufficient proof.</p>
+        </section>
+
+        <section class="metrics" aria-label="Platform capabilities">
+            <article class="metric">
+                <small>Records per competition case</small>
+                <strong>30</strong>
+                <span>Full context analysis</span>
+            </article>
+            <article class="metric">
+                <small>Evidence limit</small>
+                <strong>05</strong>
+                <span>Minimal sufficient proof</span>
+            </article>
+            <article class="metric">
+                <small>Maximum case score</small>
+                <strong>100</strong>
+                <span>Decision + evidence</span>
+            </article>
+            <article class="metric">
+                <small>API status</small>
+                <strong id="api-status" class="status-text">
+                    Not tested
+                </strong>
+                <span id="api-status-detail">Run an analysis</span>
+            </article>
+        </section>
+
+        <section id="workspace" class="workspace">
+            <article class="panel">
+                <div class="panel-heading">
+                    <div>
+                        <div class="eyebrow">01 / INPUT</div>
+                        <h2>Case editor</h2>
+                    </div>
+                    <button id="reset-case"
+                            class="secondary">Reset</button>
+                </div>
+
+                <div class="toolbar">
+                    <select id="demo-select"
+                            aria-label="Select demo case">
+                        <option value="">Select demo case</option>
+                    </select>
+                    <button id="import-button"
+                            class="secondary">Import JSON</button>
+                    <input type="file" id="import-file"
+                           accept=".json,application/json" hidden>
+                </div>
+
+                <form id="case-form">
+                    <label for="case-id">Case ID</label>
+                    <input id="case-id" required
+                           value="CW-001" maxlength="100">
+
+                    <label for="question">
+                        Eligibility question
+                    </label>
+                    <textarea id="question" rows="3"
+                              required></textarea>
+
+                    <div class="document-heading">
+                        <h3>Case documents</h3>
+                        <span id="document-count">0 records</span>
+                    </div>
+
+                    <div id="documents"
+                         class="documents"></div>
+
+                    <button id="add-document" type="button"
+                            class="secondary full-width">
+                        + Add document
+                    </button>
+
+                    <p id="form-error" class="error"
+                       role="alert" hidden></p>
+
+                    <button id="analyze-button" type="submit"
+                            class="primary full-width">
+                        Analyze case
+                    </button>
+                </form>
+            </article>
+
+            <article class="panel results-panel">
+                <div class="panel-heading">
+                    <div>
+                        <div class="eyebrow">02 / OUTPUT</div>
+                        <h2>Analysis result</h2>
+                    </div>
+                    <span id="latency" class="muted">—</span>
+                </div>
+
+                <div id="empty-state" class="empty-state">
+                    <div class="empty-icon">◎</div>
+                    <h3>Ready to investigate</h3>
+                    <p>Load a case or enter your own records
+                       to begin analysis.</p>
+                </div>
+
+                <div id="loading-state" class="empty-state"
+                     role="status" hidden>
+                    <div class="spinner"></div>
+                    <h3>Analyzing case</h3>
+                    <p>Waiting for the eligibility engine.</p>
+                </div>
+
+                <div id="result-content"
+                     aria-live="polite" hidden>
+                    <div id="decision-card" class="decision">
+                        <small>ELIGIBILITY DECISION</small>
+                        <h2 id="decision-label"></h2>
+                        <p id="decision-description"></p>
+                    </div>
+
+                    <div class="document-heading">
+                        <h3>Selected evidence</h3>
+                        <span id="evidence-count">0 / 5</span>
+                    </div>
+
+                    <div class="progress">
+                        <div id="evidence-progress"></div>
+                    </div>
+
+                    <div id="evidence-list"
+                         class="evidence-list"></div>
+
+                    <div id="score-panel" class="score-panel">
+                        <small>Local benchmark score</small>
+                        <strong id="score-value">—</strong>
+                        <p id="score-detail"></p>
+                    </div>
+
+                    <div class="document-heading">
+                        <h3>API response</h3>
+                        <button id="copy-result"
+                                class="secondary">Copy</button>
+                    </div>
+
+                    <pre id="json-output"></pre>
+
+                    <button id="download-result"
+                            class="secondary full-width">
+                        Download result JSON
+                    </button>
+                </div>
+            </article>
+        </section>
+
+        <section id="api-docs" class="panel api-panel">
+            <div class="eyebrow">03 / DEVELOPERS</div>
+            <h2>API documentation</h2>
+            <p>Public JSON endpoint. No sign-in required.</p>
+
+            <div class="endpoint">
+                <span>POST</span>
+                <code>/api/context-war</code>
+            </div>
+
+            <h3>Request format</h3>
+            <pre id="request-example"></pre>
+
+            <h3>Response format</h3>
+            <pre>{
+  "case_id": "CW-001",
+  "decision": "eligible",
+  "evidence": ["D1", "D3", "D5"]
+}</pre>
+
+            <p class="muted">
+                Evidence must contain one to five distinct
+                document IDs from the original request.
+            </p>
         </section>
     </main>
+
+    <footer>
+        <strong>ContextGuard AI</strong>
+        <span>Context War • Campus Placement Intelligence</span>
+    </footer>
+
+    <div id="toast" role="status" hidden></div>
 </body>
 </html>

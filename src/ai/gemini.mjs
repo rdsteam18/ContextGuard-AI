@@ -80,10 +80,13 @@ export async function analyzeWithGemini(
     });
 
     if (!response.ok) {
-        throw new Error(
-            `Gemini API returned HTTP ${response.status}`
-        );
-    }
+    const errorData = await response.json().catch(() => ({}));
+
+    throw new Error(
+        `Gemini HTTP ${response.status}: ` +
+        (errorData.error?.message || "Unknown error")
+    );
+}
 
     const data = await response.json();
 

@@ -6,6 +6,10 @@ import {
 } from "../utils/helpers.mjs";
 
 import {
+    resolveCorrectionChains
+} from "./correction-chain.mjs";
+
+import {
     isTrustedStudentRecord
 } from "./authority.mjs";
 
@@ -14,7 +18,7 @@ export function extractFacts(document) {
     const facts = [];
 
     const cgpaCorrection = text.match(
-        /\bcgpa\b[^.;]{0,60}?\b(?:corrected to|revised to|changed to|to|now)\s*(\d+(?:\.\d+)?)/
+        /\bcgpa\b(?:(?!\.\s)[^;]){0,60}?\b(?:corrected to|revised to|changed to|to|now)\s*(\d+(?:\.\d+)?)/
     );
 
     const cgpa = cgpaCorrection || text.match(
@@ -128,6 +132,8 @@ export function resolveStudentFacts(documents, student) {
             mentions(doc.text, student)
         )
     );
+    const correctionChains =
+    resolveCorrectionChains(records, student);
 
     const factsByKey = {};
     const pendingByKey = {};
@@ -160,12 +166,32 @@ export function resolveStudentFacts(documents, student) {
     const resolved = {};
 
     for (const [key, facts] of Object.entries(factsByKey)) {
-        const corrections = facts.filter(f => f.correction);
+       const activeFacts = facts.filter(fact => {
+    const replacements =
+        correctionChains.edges.get(fact.id);
 
-        // Corrections only replace the affected field.
-        const candidates = corrections.length
-            ? corrections
-            : facts;
+    if (!replacements) return true;
+
+    if (
+        !correctionChains.superseded.has(fact.id)
+    ) {
+        return true;
+    }
+
+    // Replace only the fact actually corrected.
+    return !facts.some(other =>
+        replacements.has(other.id) &&
+        other.key === fact.key
+    );
+});
+
+const corrections = activeFacts.filter(
+    fact => fact.correction
+);
+
+const candidates = corrections.length
+    ? corrections
+    : activeFacts;
 
         const highestAuthority = Math.max(
             ...candidates.map(f => f.authority)

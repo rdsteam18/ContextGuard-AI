@@ -21,9 +21,16 @@ import {
 } from "./reasoning.mjs";
 
 import {
-    analyzeWithGemini,
     isAIEnabled
 } from "../ai/gemini.mjs";
+
+import {
+    analyzeWithFallback
+} from "../ai/fallback.mjs";
+
+import {
+    chooseBestResult
+} from "./semantic-guard.mjs";
 
 import {
     validateResponse
@@ -91,7 +98,7 @@ export async function analyzeCase(
     request,
     {
         env = process.env,
-        aiAnalyzer = analyzeWithGemini
+        aiAnalyzer = analyzeWithFallback
     } = {}
 ) {
     let localResult = null;
@@ -118,9 +125,21 @@ export async function analyzeCase(
                 request
             );
 
-            console.log("Analysis engine: Gemini");
+            const bestResult = chooseBestResult(
+                aiResult,
+                localResult,
+                request
+            );
 
-            return aiResult;
+            if (!bestResult) {
+                throw new Error(
+                    "No valid evidence result available."
+                );
+            }
+
+            console.log("Analysis engine: Hybrid");
+
+            return cleanResult(bestResult, request);
 
         } catch {
             console.warn(
