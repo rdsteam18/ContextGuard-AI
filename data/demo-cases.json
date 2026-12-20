@@ -1,0 +1,77 @@
+
+[
+  {
+    "case_id": "CW-001",
+    "question": "Does Asha qualify for the Nexa drive?",
+    "documents": [
+      {
+        "id": "D1",
+        "text": "Nexa drive policy (final): CGPA of at least 7.0 and zero active backlogs."
+      },
+      {
+        "id": "D2",
+        "text": "Nexa drive policy (draft): CGPA of at least 7.5."
+      },
+      {
+        "id": "D3",
+        "text": "Official transcript, Asha: CGPA 7.2."
+      },
+      {
+        "id": "D4",
+        "text": "Message from a senior: Nexa now needs a CGPA of 8.0."
+      },
+      {
+        "id": "D5",
+        "text": "Exam cell record, Asha: no active backlogs."
+      }
+    ],
+    "expected": {
+      "decision": "eligible",
+      "evidence": ["D1", "D3", "D5"]
+    }
+  },
+  {
+    "case_id": "CW-002",
+    "question": "Does Asha qualify for the Nexa drive?",
+    "documents": [
+      {
+        "id": "D1",
+        "text": "Nexa drive policy (final): CGPA of at least 7.0 and zero active backlogs."
+      },
+      {
+        "id": "D2",
+        "text": "Official transcript, Asha: CGPA 6.8."
+      },
+      {
+        "id": "D3",
+        "text": "Exam cell record, Asha: zero active backlogs."
+      }
+    ],
+    "expected": {
+      "decision": "ineligible",
+      "evidence": ["D1", "D2"]
+    }
+  },
+  {
+    "case_id": "CW-003",
+    "question": "Does Asha qualify for the Nexa drive?",
+    "documents": [
+      {
+        "id": "D1",
+        "text": "Nexa drive policy (final): CGPA of at least 7.0 and zero active backlogs."
+      },
+      {
+        "id": "D2",
+        "text": "Official transcript, Asha: CGPA 7.8."
+      },
+      {
+        "id": "D3",
+        "text": "Exam cell notice: Asha's active backlog verification is pending."
+      }
+    ],
+    "expected": {
+      "decision": "insufficient_info",
+      "evidence": ["D1", "D3"]
+    }
+  }
+]

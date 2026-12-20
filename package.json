@@ -1,0 +1,19 @@
+{
+  "name": "contextguard-ai",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Campus placement eligibility and evidence reasoning agent",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "netlify dev",
+    "test": "node --test",
+    "check": "node --check netlify/functions/context-war.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "netlify-cli": "^27.31.0"
+  }
+}
