@@ -9,29 +9,45 @@
 
 ## Prerequisites
 
-- Node.js `22` (matches `netlify.toml` `NODE_VERSION = "22"`)
-- npm
+- Node.js `22+` (Netlify production uses `NODE_VERSION = "22"`; local machine uses `v24.21.0`)
+- npm (`11.19.0`)
 - Git
 
-## Running V2 Locally
+## Recommended Local Server (Low RAM — 8 GB Laptops)
+
+Because `netlify dev` carries heavy CLI/proxy startup overhead under tight free physical RAM (`~1.4 GB` free out of `7.88 GB`), V2 provides a zero-dependency local Node.js adapter (`scripts/dev-local.mjs`):
 
 ```powershell
 Set-Location "C:\Projects\ContextGuard-AI-V2"
-npm ci
 npm run build
-npm run dev
+npm run dev:local
 ```
 
 Open: `http://localhost:8889`
+
+- Reuses the real `netlify/functions/context-war.mjs` handler for `POST /api/context-war`
+- Forces `AI_ENABLED=false` and `AI_MODE=fallback`
+- Enforces path traversal protection and 1 MB body limit
+- **Local development adapter only — not a production replacement**
+
+## Original Netlify Dev Workflow (Preserved)
+
+```powershell
+npm run dev
+```
 
 ## Running Verification Tests (V2)
 
 ```powershell
 $env:AI_ENABLED = "false"
+$env:BENCHMARK_URL = "http://localhost:8889"
 npm run check
 npm test
-npm run build
-Remove-Item Env:AI_ENABLED
+npm run benchmark:advanced
+node tests/benchmark.mjs http://localhost:8889/api/context-war
+
+$env:PLAYWRIGHT_BASE_URL = "http://localhost:8889"
+npm run test:ui
 ```
 
 ## Rules

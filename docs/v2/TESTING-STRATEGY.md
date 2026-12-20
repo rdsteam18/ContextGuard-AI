@@ -5,7 +5,8 @@
 - **Unit & Integration Tests (`npm test`):** Node.js Test Runner (backend engine, API client, optimizer, holdout).
 - **Syntax Check (`npm run check`):** `node --check netlify/functions/context-war.mjs`.
 - **Production Build Audit (`npm run build` & `npm run audit:production`):** Verifies `dist/` integrity and excludes secrets/benchmark answers.
-- **Browser Automation (`npm run test:ui`):** Playwright Chromium (`workers: 1` for 8 GB RAM laptops). Use `PLAYWRIGHT_BASE_URL=http://localhost:8889` for V2.
+- **Browser Automation (`npm run test:ui`):** Playwright Chromium (`workers: 1` for 8 GB RAM laptops). Use `PLAYWRIGHT_BASE_URL=http://localhost:8889` for V2 against `npm run dev:local`.
+- **Known Low-RAM Note:** Under ~1.4 GB free physical RAM, `Cancel analysis works` (1s mock delay) may hit a timing race when running the full Playwright suite; rerun individually if needed (`npx playwright test -g "Cancel analysis works"`).
 
 ## Planned V2 Test Suites (Future Phases)
 

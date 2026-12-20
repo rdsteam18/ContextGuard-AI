@@ -7,6 +7,7 @@
   "scripts": {
     "build": "node build.mjs",
     "dev": "netlify dev",
+    "dev:local": "node scripts/dev-local.mjs",
     "test": "node --test",
     "check": "node --check netlify/functions/context-war.mjs",
     "test:ui": "playwright test",
