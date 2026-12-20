@@ -6,50 +6,172 @@
           content="width=device-width, initial-scale=1.0">
     <meta name="description"
           content="Evidence-based campus placement eligibility analyzer.">
-    <meta name="theme-color" content="#080d18">
-    <title>ContextGuard AI — Placement Intelligence</title>
+    <meta name="theme-color" content="#0B1120">
+    <title>ContextGuard AI V2 — Document Intelligence Platform</title>
+    <link rel="stylesheet" href="./assets/css/tokens.css">
     <link rel="stylesheet" href="./assets/css/dashboard.css">
-    <script type="module"
-            src="./assets/js/dashboard.mjs"></script>
+    <link rel="stylesheet" href="./assets/css/shell.css">
+    <script type="module" src="./assets/js/dashboard.mjs"></script>
+    <script type="module" src="./src/app/shell.mjs"></script>
 </head>
 <body>
     <a class="skip-link" href="#main">Skip to content</a>
 
+    <div id="app-shell" class="app-shell">
+        <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+        <aside id="sidebar" class="sidebar" aria-label="Sidebar navigation">
+            <div class="sidebar-top">
+                <a href="#/overview" class="sidebar-brand">
+                    <div class="brand-icon" style="width:32px;height:32px;border-radius:9px;">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="width:18px;height:18px;">
+                            <path d="M12 2 3 6v6c0 5 9 10 9 10s9-5 9-10V6z"/>
+                            <path d="m8 12 3 3 5-6"/>
+                        </svg>
+                    </div>
+                    <strong>ContextGuard <span>V2</span></strong>
+                </a>
+                <button id="sidebar-collapse" type="button" class="secondary sidebar-collapse-btn" aria-label="Toggle sidebar">«</button>
+            </div>
+
+            <div class="sidebar-group-label">WORKSPACE</div>
+            <nav class="sidebar-nav" aria-label="Workspace">
+                <a class="sidebar-link" data-route="overview" href="#/overview">
+                    <span class="sidebar-link-main"><span class="sidebar-label">Overview</span></span>
+                </a>
+                <a class="sidebar-link active" data-route="investigate" href="#/investigate">
+                    <span class="sidebar-link-main"><span class="sidebar-label">New Investigation</span></span>
+                </a>
+                <a class="sidebar-link" data-route="documents" href="#/documents">
+                    <span class="sidebar-link-main"><span class="sidebar-label">Documents</span></span>
+                </a>
+                <a class="sidebar-link" data-route="verification" href="#/verification">
+                    <span class="sidebar-link-main"><span class="sidebar-label">Verification</span></span>
+                </a>
+                <a class="sidebar-link" data-route="analysis" href="#/analysis">
+                    <span class="sidebar-link-main"><span class="sidebar-label">Analysis</span></span>
+                </a>
+                <a class="sidebar-link" data-route="reports" href="#/reports">
+                    <span class="sidebar-link-main"><span class="sidebar-label">Reports</span></span>
+                </a>
+                <a class="sidebar-link" data-route="history" href="#/history">
+                    <span class="sidebar-link-main"><span class="sidebar-label">Case History</span></span>
+                    <span class="coming-soon-pill">Session</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-group-label">DEVELOPERS</div>
+            <nav class="sidebar-nav" aria-label="Developers">
+                <a class="sidebar-link" data-route="playground" href="#/playground">
+                    <span class="sidebar-link-main"><span class="sidebar-label">API Playground</span></span>
+                </a>
+                <a class="sidebar-link" data-route="api-docs" href="#/api-docs">
+                    <span class="sidebar-link-main"><span class="sidebar-label">API Documentation</span></span>
+                </a>
+            </nav>
+
+            <div class="sidebar-group-label">SYSTEM</div>
+            <nav class="sidebar-nav" aria-label="System">
+                <a class="sidebar-link" data-route="settings" href="#/settings">
+                    <span class="sidebar-link-main"><span class="sidebar-label">Settings</span></span>
+                </a>
+                <a class="sidebar-link" data-route="help" href="#/help">
+                    <span class="sidebar-link-main"><span class="sidebar-label">Help &amp; About</span></span>
+                </a>
+            </nav>
+        </aside>
+
+        <div class="shell-main">
     <header class="header">
         <div class="brand">
-            <div class="brand-icon">
-                <svg viewBox="0 0 24 24" fill="none"
-                     stroke="currentColor" stroke-width="1.8"
-                     aria-hidden="true">
-                    <path d="M12 2 3 6v6c0 5 9 10 9 10s9-5 9-10V6z"/>
-                    <path d="m8 12 3 3 5-6"/>
-                </svg>
-            </div>
-            <div>
-                <strong>ContextGuard <span>AI</span></strong>
-                <small>Placement Intelligence Platform</small>
+            <button id="mobile-menu-btn" type="button" class="secondary mobile-menu-btn" aria-label="Open menu">Menu</button>
+            <div class="breadcrumb" aria-label="Breadcrumb">
+                <span id="breadcrumb-section">WORKSPACE</span>
+                <span>/</span>
+                <strong id="breadcrumb-current">New Investigation</strong>
             </div>
         </div>
 
         <nav aria-label="Main navigation">
-            <a href="#workspace">Workspace</a>
-            <a href="#api-docs">API Docs</a>
+            <select id="theme-select" class="theme-select" aria-label="Theme mode">
+                <option value="dark">Dark</option>
+                <option value="light">Light</option>
+                <option value="system">System</option>
+            </select>
             <button id="theme-toggle" class="secondary"
                     type="button">Light mode</button>
         </nav>
     </header>
 
     <main id="main" class="container">
-        <section class="hero">
+        <section id="hero-section" class="hero">
             <div class="eyebrow">
-                CONTEXT WAR / INTELLIGENCE WORKSPACE
+                CONTEXTGUARD AI V2 / DOCUMENT INTELLIGENCE
             </div>
             <h1>Evidence-driven <span>decisions.</span></h1>
             <p>Analyze placement policies, resolve conflicting
                records and find the smallest sufficient proof.</p>
         </section>
 
-        <section class="metrics" aria-label="Platform capabilities">
+        <section id="view-overview" class="shell-view" hidden>
+            <div class="overview-grid">
+                <article class="metric"><small>Loaded documents</small><strong id="ov-total-docs">0</strong><span>Current workspace</span></article>
+                <article class="metric"><small>Analyzed (session)</small><strong id="ov-analyzed">0</strong><span>No fabricated counts</span></article>
+                <article class="metric"><small>Eligible</small><strong id="ov-eligible">0</strong><span>Session count</span></article>
+                <article class="metric"><small>Ineligible</small><strong id="ov-ineligible">0</strong><span>Session count</span></article>
+                <article class="metric"><small>Insufficient info</small><strong id="ov-insufficient">0</strong><span>Session count</span></article>
+                <article class="metric"><small>Conflicts detected</small><strong id="ov-conflicts">0</strong><span>Equal-authority</span></article>
+                <article class="metric"><small>Last latency</small><strong id="ov-latency">—</strong><span>Actual measured</span></article>
+            </div>
+            <article class="panel">
+                <h2>Quick actions</h2>
+                <div class="quick-actions-row">
+                    <a href="#/investigate" class="secondary" style="padding:10px 14px;border:1px solid var(--border);border-radius:9px;">New investigation</a>
+                    <a href="#/documents" class="secondary" style="padding:10px 14px;border:1px solid var(--border);border-radius:9px;">Manage documents</a>
+                    <a href="#/playground" class="secondary" style="padding:10px 14px;border:1px solid var(--border);border-radius:9px;">Open API playground</a>
+                </div>
+            </article>
+        </section>
+
+        <section id="view-history" class="shell-view panel" hidden>
+            <h2>Session Case History</h2>
+            <p class="muted">Session-only in memory. Sensitive documents are never persisted automatically. Opt-in IndexedDB history is planned for a future release.</p>
+            <div id="history-list" class="history-list"></div>
+        </section>
+
+        <section id="view-playground" class="shell-view panel" hidden>
+            <div class="eyebrow">DEVELOPERS</div>
+            <h2>API Playground</h2>
+            <p class="muted">Send real JSON requests to <code>POST /api/context-war</code>. Competition response schema is strictly preserved.</p>
+            <div class="playground-grid">
+                <div>
+                    <label for="pg-request">Request JSON</label>
+                    <textarea id="pg-request" rows="12"></textarea>
+                    <button id="pg-send" type="button" class="primary full-width" style="margin-top:10px;">Send request</button>
+                </div>
+                <div>
+                    <div class="document-heading" style="margin-top:0;">
+                        <h3 id="pg-status">Ready</h3>
+                        <span id="pg-latency" class="muted">—</span>
+                    </div>
+                    <pre id="pg-response" style="min-height:220px;">Send a request to see the response.</pre>
+                    <button id="pg-copy" type="button" class="secondary">Copy response</button>
+                </div>
+            </div>
+        </section>
+
+        <section id="view-settings" class="shell-view panel" hidden>
+            <h2>Settings &amp; Privacy</h2>
+            <p class="muted">Theme mode can be switched from the top header (Dark / Light / System). AI integration is disabled in local/default V2 development.</p>
+            <button id="settings-clear-workspace" type="button" class="secondary danger-btn">Clear current workspace</button>
+        </section>
+
+        <section id="view-help" class="shell-view panel" hidden>
+            <h2>Help &amp; About — ContextGuard AI V2.2</h2>
+            <p class="muted">Currently supported: manual entry, JSON import, and multiple TXT file upload with Web Crypto SHA-256 duplicate detection.</p>
+            <p class="muted"><strong>Coming Soon (future phases):</strong> PDF extraction, DOCX extraction, XLSX/CSV extraction, English &amp; Hindi OCR, IndexedDB opt-in history, and PWA offline shell.</p>
+        </section>
+
+        <section id="metrics-section" class="metrics" aria-label="Platform capabilities">
             <article class="metric">
                 <small>Records per competition case</small>
                 <strong>30</strong>
@@ -74,7 +196,7 @@
             </article>
         </section>
 
-        <section class="demo-bar" aria-label="Quick demo cases">
+        <section id="demo-bar-section" class="demo-bar" aria-label="Quick demo cases">
             <div class="eyebrow">TRY A LIVE DEMO</div>
             <div id="quick-demos" class="quick-demos">
                 <button type="button" class="demo-btn" data-demo-key="eligible">
@@ -346,9 +468,11 @@
     </main>
 
     <footer>
-        <strong>ContextGuard AI</strong>
-        <span>Context War • Campus Placement Intelligence</span>
+        <strong>ContextGuard AI V2.2</strong>
+        <span>Document Intelligence Platform • Deterministic Core</span>
     </footer>
+        </div>
+    </div>
 
     <dialog id="preview-dialog" class="preview-dialog" aria-labelledby="preview-title">
         <div class="preview-header">

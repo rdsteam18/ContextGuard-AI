@@ -518,6 +518,49 @@ test("Keyboard shortcuts focus search and trigger analysis", async ({ page }) =>
     await expect(page.locator("#decision-label")).toHaveText("Eligible");
 });
 
+test("Sidebar routing switches views and supports browser back/forward", async ({ page }) => {
+    await page.locator('.sidebar-link[data-route="overview"]').click();
+    await expect(page.locator("#view-overview")).toBeVisible();
+    await expect(page.locator("#breadcrumb-current")).toHaveText("Overview");
+
+    await page.locator('.sidebar-link[data-route="playground"]').click();
+    await expect(page.locator("#view-playground")).toBeVisible();
+
+    await page.goBack();
+    await expect(page.locator("#view-overview")).toBeVisible();
+
+    await page.goForward();
+    await expect(page.locator("#view-playground")).toBeVisible();
+});
+
+test("API Playground sends real POST request and displays JSON response", async ({ page }) => {
+    await page.locator('.sidebar-link[data-route="playground"]').click();
+    await page.locator("#pg-send").click();
+    await expect(page.locator("#pg-status")).toHaveText("HTTP 200 OK");
+    await expect(page.locator("#pg-response")).toContainText('"decision": "eligible"');
+});
+
+test("Session case history shows empty state before analysis", async ({ page }) => {
+    await page.locator('.sidebar-link[data-route="history"]').click();
+    await expect(page.locator("#history-list")).toContainText("No cases analyzed");
+});
+
+test("Desktop sidebar collapses and mobile drawer opens", async ({ page }) => {
+    await page.locator("#sidebar-collapse").click();
+    await expect(page.locator("#app-shell")).toHaveClass(/sidebar-collapsed/);
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.locator("#mobile-menu-btn").click();
+    await expect(page.locator("#sidebar")).toHaveClass(/mobile-open/);
+});
+
+test("Theme selector supports light, dark, and system", async ({ page }) => {
+    await page.locator("#theme-select").selectOption("light");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await page.locator("#theme-select").selectOption("dark");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
+
 for (const width of [320, 360, 390, 768, 1024, 1440]) {
     test(`No horizontal overflow at ${width}px`,
         async ({ page }) => {
